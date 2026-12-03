@@ -88,7 +88,7 @@ fun MessagesScreen(
                 Spacer(Modifier.width(6.dp))
                 Text("Conversas", color = colors.mutedForeground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
-            IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings)
+            IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, contentDescription = "Configurações")
         }
         Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             SharedSearchBar(

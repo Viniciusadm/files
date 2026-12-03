@@ -279,7 +279,7 @@ private fun SelectionActionBar(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButtonBox(Icons.Filled.Close, onClick = onClose, iconSize = 22.dp)
+        IconButtonBox(Icons.Filled.Close, onClick = onClose, iconSize = 22.dp, contentDescription = "Cancelar seleção")
         Spacer(Modifier.width(8.dp))
         Text(
             "$count selecionado(s)",
@@ -288,9 +288,9 @@ private fun SelectionActionBar(
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold
         )
-        IconButtonBox(Icons.Filled.DriveFileMove, onClick = onMove, iconSize = 22.dp)
+        IconButtonBox(Icons.Filled.DriveFileMove, onClick = onMove, iconSize = 22.dp, contentDescription = "Mover")
         Spacer(Modifier.width(4.dp))
-        IconButtonBox(Icons.Filled.Delete, onClick = onDelete, iconSize = 22.dp)
+        IconButtonBox(Icons.Filled.Delete, onClick = onDelete, iconSize = 22.dp, contentDescription = "Excluir")
     }
 }
 
@@ -306,7 +306,7 @@ private fun ExplorerHeader(folder: Channel?, onOpenSettings: () -> Unit, onBack:
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
-            IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp)
+            IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
             Spacer(Modifier.width(4.dp))
         }
         Row(
@@ -329,7 +329,7 @@ private fun ExplorerHeader(folder: Channel?, onOpenSettings: () -> Unit, onBack:
                 )
             }
         }
-        IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings)
+        IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, contentDescription = "Configurações")
     }
 }
 

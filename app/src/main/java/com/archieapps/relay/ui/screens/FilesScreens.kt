@@ -213,7 +213,7 @@ private fun GalleryHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (showBack) {
-            IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack)
+            IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack, contentDescription = "Voltar")
             Spacer(Modifier.width(4.dp))
         }
         Row(
@@ -228,6 +228,6 @@ private fun GalleryHeader(
             Spacer(Modifier.width(6.dp))
             Text(title, color = colors.mutedForeground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
-        IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings)
+        IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, contentDescription = "Configurações")
     }
 }

@@ -77,7 +77,7 @@ fun SettingsScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack)
+            IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack, contentDescription = "Voltar")
             Spacer(Modifier.width(8.dp))
             Text(
                 "Configurações",

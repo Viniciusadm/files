@@ -237,14 +237,16 @@ fun FilesViewControls(
                 onClick = { onModeChange(FilesViewMode.Grid) },
                 background = if (mode == FilesViewMode.Grid) colors.secondary else Color.Transparent,
                 size = 32.dp,
-                iconSize = 16.dp
+                iconSize = 16.dp,
+                contentDescription = "Ver em grade"
             )
             IconButtonBox(
                 icon = Icons.Filled.ViewList,
                 onClick = { onModeChange(FilesViewMode.List) },
                 background = if (mode == FilesViewMode.List) colors.secondary else Color.Transparent,
                 size = 32.dp,
-                iconSize = 16.dp
+                iconSize = 16.dp,
+                contentDescription = "Ver em lista"
             )
         }
     }
@@ -861,7 +863,7 @@ fun FileDetailsDialog(
                         Text(file.name, color = colors.foreground, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(kindStyle(file.kind).label, color = colors.mutedForeground, fontSize = 12.sp)
                     }
-                    IconButtonBox(Icons.Filled.Close, onClick = onClose, size = 34.dp, iconSize = 18.dp)
+                    IconButtonBox(Icons.Filled.Close, onClick = onClose, size = 34.dp, iconSize = 18.dp, contentDescription = "Fechar")
                 }
 
                 FilePreviewPanel(

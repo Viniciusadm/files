@@ -158,15 +158,15 @@ fun ChatHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (onBack != null) IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp)
+        if (onBack != null) IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
         FolderAvatar(channel.name, channel.color, size = 32.dp, icon = folderIcon(channel.icon))
         Column(modifier = Modifier.weight(1f)) {
             Text(channel.name, color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("$itemCount ${if (itemCount == 1) "item" else "itens"}", color = colors.mutedForeground, fontSize = 12.sp, maxLines = 1)
         }
-        IconButtonBox(Icons.Filled.Settings, onClick = onMenuClick)
+        IconButtonBox(Icons.Filled.Settings, onClick = onMenuClick, contentDescription = "Configurações")
         Box {
-            IconButtonBox(Icons.Filled.MoreVert, onClick = { menuOpen = true })
+            IconButtonBox(Icons.Filled.MoreVert, onClick = { menuOpen = true }, contentDescription = "Mais opções")
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 DropdownMenuItem(
                     text = { Text("Nova subpasta", color = colors.foreground) },
@@ -1302,8 +1302,8 @@ fun Composer(
         }
         Surface(modifier = Modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(FlesTheme.radius.x2l)), shape = RoundedCornerShape(FlesTheme.radius.x2l), color = colors.card, border = BorderStroke(0.5.dp, colors.border)) {
             Row(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButtonBox(Icons.Filled.AttachFile, onClick = { pickerOpen = true }, tint = colors.mutedForeground, size = 36.dp)
-                IconButtonBox(Icons.AutoMirrored.Filled.ListAlt, onClick = { listOpen = true }, tint = colors.mutedForeground, size = 36.dp)
+                IconButtonBox(Icons.Filled.AttachFile, onClick = { pickerOpen = true }, tint = colors.mutedForeground, size = 36.dp, contentDescription = "Anexar arquivo")
+                IconButtonBox(Icons.AutoMirrored.Filled.ListAlt, onClick = { listOpen = true }, tint = colors.mutedForeground, size = 36.dp, contentDescription = "Criar lista")
                 MessageComposerInput(value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f))
                 val canSend = (text.trim().isNotBlank() || pending.isNotEmpty()) && !sending
                 Box(modifier = Modifier.size(36.dp).background(colors.primary.withAlpha(if (canSend) 1f else 0.5f), RoundedCornerShape(FlesTheme.radius.full)).clickable(enabled = canSend) {
@@ -1387,7 +1387,7 @@ private fun PendingAttachmentRow(item: PendingAttachment, onRemove: () -> Unit) 
                 Text(item.fileName, color = colors.foreground, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(formatBytes(item.size) + if (item.isImage && item.compress) " · Comprimida" else "", color = colors.mutedForeground, fontSize = 11.sp)
             }
-            IconButtonBox(Icons.Filled.Close, onClick = onRemove, tint = colors.destructive)
+            IconButtonBox(Icons.Filled.Close, onClick = onRemove, tint = colors.destructive, contentDescription = "Remover")
         }
     }
 }

@@ -58,7 +58,7 @@ fun ConnectComputerScreen(
     val colors = FlesTheme.colors
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp)
+            IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
             Spacer(Modifier.width(4.dp))
             Text("Conectar computador", color = colors.foreground, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }

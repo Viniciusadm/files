@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -124,17 +125,18 @@ fun IconButtonBox(
     tint: Color = FlesTheme.colors.foreground,
     background: Color = Color.Transparent,
     size: Dp = 36.dp,
-    iconSize: Dp = 20.dp
+    iconSize: Dp = 20.dp,
+    contentDescription: String? = null
 ) {
     Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(FlesTheme.radius.md))
             .background(background)
-            .clickable(onClick = onClick),
+            .clickable(onClickLabel = contentDescription, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, modifier = Modifier.size(iconSize), tint = tint)
+        Icon(icon, contentDescription, modifier = Modifier.size(iconSize), tint = tint)
     }
 }
 
