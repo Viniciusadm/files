@@ -166,7 +166,14 @@ function TokenList({ api }: { api: ApiClient }) {
   const [tokens, setTokens] = useState<ApiTokenInfo[] | null>(null);
   const [created, setCreated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const reload = () => listApiTokens(api).then(setTokens, toastError);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const reload = () => listApiTokens(api).then((value) => {
+    setTokens(value);
+    setLoadError(null);
+  }, (caught: unknown) => {
+    setLoadError(caught instanceof Error ? caught.message : String(caught));
+    toastError(caught);
+  });
   useEffect(() => {
     void reload();
   }, []);
@@ -184,7 +191,7 @@ function TokenList({ api }: { api: ApiClient }) {
           </div>
         </div>
       ) : null}
-      {tokens === null ? <Spinner /> : null}
+      {tokens === null ? (loadError ? <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">Não foi possível carregar os tokens: {loadError}</p> : <Spinner />) : null}
       <ul className="divide-y divide-line rounded-xl border border-line">
         {tokens?.filter((token) => token.status !== 'revoked').map((token) => (
           <li key={token.id} className="flex items-center gap-3 px-3 py-2">

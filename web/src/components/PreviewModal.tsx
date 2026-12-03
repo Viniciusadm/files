@@ -9,13 +9,20 @@ const PREVIEW_LIMIT = 512 * 1024 * 1024;
 
 function TextPreview({ url }: { url: string }) {
   const [text, setText] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
-    void fetch(url).then((response) => response.text()).then((value) => alive && setText(value.length > 2_000_000 ? `${value.slice(0, 2_000_000)}\n…` : value));
+    setText(null);
+    setFailed(false);
+    void fetch(url).then((response) => response.text()).then(
+      (value) => alive && setText(value.length > 2_000_000 ? `${value.slice(0, 2_000_000)}\n…` : value),
+      () => alive && setFailed(true),
+    );
     return () => {
       alive = false;
     };
   }, [url]);
+  if (failed) return <p className="rounded-lg bg-red-500/20 px-4 py-3 text-sm">Não foi possível ler o arquivo de texto.</p>;
   if (text === null) return <Spinner />;
   return <pre className="max-h-full w-full max-w-4xl overflow-auto rounded-xl bg-surface p-5 text-left font-mono text-sm leading-relaxed whitespace-pre-wrap text-ink">{text}</pre>;
 }
