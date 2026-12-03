@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "test": "node --experimental-transform-types --no-warnings --test 'src/**/*.test.ts'",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
