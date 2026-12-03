@@ -141,14 +141,17 @@ export class Transfers {
     job.controller = controller;
     this.update(id, { status: 'running', startedAt: Date.now() }, true);
     try {
-      await job.run(controller.signal, (done, total) => this.update(id, { done, total }));
+      await job.run(controller.signal, (done, total) => {
+        if (job.controller === controller) this.update(id, { done, total });
+      });
+      if (job.controller !== controller) return;
       this.update(id, { status: 'done', done: this.find(id)?.total ?? 0 }, true);
     } catch (error) {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && job.controller === controller) {
         this.update(id, { status: 'error', error: error instanceof Error ? error.message : String(error) }, true);
       }
     } finally {
-      job.controller = null;
+      if (job.controller === controller) job.controller = null;
       this.pump();
     }
   }
