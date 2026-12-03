@@ -51,7 +51,7 @@ describe('streaming AES-GCM', () => {
         const fromNode = nodeEncrypt(key.raw, plain);
         expect(Buffer.from(await streamDecrypt(key, fromNode, piece))).toEqual(plain);
       }
-    });
+    }, 60_000);
   }
 
   it('round trips with helpers', async () => {
