@@ -67,6 +67,7 @@ class MessagesRepository(
 ) {
     private companion object {
         const val UPLOAD_CHUNK_SIZE = 2 * 1024 * 1024
+        private const val GCM_OVERHEAD_BYTES = 12L + 16L
         const val ATTACHMENT_BATCH_SIZE = 20
         // Estados em que a sessão de upload do servidor não aceita mais chunks:
         // não dá para retomar, é preciso recriar a sessão do zero.
@@ -696,6 +697,8 @@ class MessagesRepository(
         attachmentDao.allByMessage(messageLocalId).forEach { attachment ->
             attachment.uploadId?.let { uploadId -> runCatching { apiService.cancelUpload(uploadId).requireSuccess() } }
             attachmentDao.update(attachment.copy(uploadStatus = LocalUploadStatus.Cancelled, syncStatus = LocalSyncStatus.Failed, lastError = "Upload cancelado", uploadState = "cancelado", updatedAt = nowMs()))
+            runCatching { attachmentIo.uploadWorkFile(attachment.localId).delete() }
+            if (attachment.remoteId == null) attachment.localPath?.let { path -> runCatching { File(path).delete() } }
         }
         hardDeleteMessage(messageLocalId)
     }
@@ -788,14 +791,18 @@ class MessagesRepository(
             return PreparedUpload(localFile, attachment.fileName)
         }
 
-        val encrypted = cryptoRepository.encryptFileForUpload(localFile, attachment.fileName, attachmentIo.uploadWorkFile(attachment.localId))
-        return PreparedUpload(encrypted.file, encrypted.fileNameEnvelope)
+        val workFile = attachmentIo.uploadWorkFile(attachment.localId)
+        if (!attachment.uploadId.isNullOrBlank() && workFile.exists() && workFile.length() == localFile.length() + GCM_OVERHEAD_BYTES) {
+            return PreparedUpload(workFile, cryptoRepository.encryptString(attachment.fileName))
+        }
+        val encrypted = cryptoRepository.encryptFileForUpload(localFile, attachment.fileName, workFile)
+        return PreparedUpload(encrypted.file, encrypted.fileNameEnvelope, freshlyEncrypted = true)
     }
 
     private suspend fun uploadAttachmentChunks(attachment: AttachmentEntity, upload: PreparedUpload): String {
         val existingUploadId = attachment.uploadId
         // Tenta retomar a sessão existente; só é válida se ainda existir e não estiver em estado terminal.
-        val resumable = if (existingUploadId.isNullOrBlank()) {
+        val resumable = if (existingUploadId.isNullOrBlank() || upload.freshlyEncrypted) {
             null
         } else {
             attachmentDao.update(attachment.copy(uploadStatus = LocalUploadStatus.Retrying, uploadState = "retomando", lastError = null))
@@ -807,6 +814,7 @@ class MessagesRepository(
             // Sessão inexistente (404/410) ou terminal (failed/cancelled/expired): descarta o
             // uploadId morto e recomeça do zero, evitando o loop de 409 que travava o envio.
             if (!existingUploadId.isNullOrBlank()) {
+                if (upload.freshlyEncrypted) runCatching { apiService.cancelUpload(existingUploadId).requireSuccess() }
                 attachmentDao.byLocalId(attachment.localId)?.let {
                     attachmentDao.update(it.copy(uploadId = null, nextChunkIndex = 0, uploadedBytes = 0, totalChunks = 0, chunkSize = 0))
                 }
@@ -1189,7 +1197,8 @@ data class SearchResult(
 
 private data class PreparedUpload(
     val file: File,
-    val fileNameEnvelope: String
+    val fileNameEnvelope: String,
+    val freshlyEncrypted: Boolean = false
 )
 
 private class FileChunkRequestBody(
