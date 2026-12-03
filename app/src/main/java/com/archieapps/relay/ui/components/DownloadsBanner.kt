@@ -90,7 +90,7 @@ fun DownloadsBanner(modifier: Modifier = Modifier) {
                 Text(
                     text = when {
                         active.isNotEmpty() -> "Baixando ${active.size} ${itemWord(active.size)}"
-                        failed > 0 -> "$failed download(s) com falha"
+                        failed > 0 -> if (failed == 1) "1 download com falha" else "$failed downloads com falha"
                         else -> "Downloads concluídos"
                     },
                     color = colors.cardForeground,

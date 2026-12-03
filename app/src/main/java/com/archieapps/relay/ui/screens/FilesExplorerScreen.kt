@@ -228,7 +228,7 @@ fun FilesExplorerScreen(
     if (bulkDeleteConfirm) {
         ConfirmDeleteDialog(
             title = "Excluir arquivos?",
-            message = "${selectedIds.size} arquivo(s) serão excluídos. Esta ação não pode ser desfeita.",
+            message = (if (selectedIds.size == 1) "1 arquivo será excluído." else "${selectedIds.size} arquivos serão excluídos.") + " Esta ação não pode ser desfeita.",
             onClose = { bulkDeleteConfirm = false },
             onConfirm = onBulkDelete
         )

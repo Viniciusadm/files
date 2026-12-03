@@ -109,7 +109,7 @@ class FilesViewModel(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             runCatching { messagesRepository.bulkDeleteAttachments(ids) }
-                .onSuccess { _action.value = FileActionState("${ids.size} arquivo(s) excluído(s).") }
+                .onSuccess { _action.value = FileActionState(if (ids.size == 1) "1 arquivo excluído." else "${ids.size} arquivos excluídos.") }
                 .onFailure { _action.value = FileActionState(it.userMessage(), isError = true) }
             clearSelection()
         }
@@ -120,7 +120,7 @@ class FilesViewModel(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             runCatching { messagesRepository.bulkMoveAttachments(ids, targetFolderId) }
-                .onSuccess { _action.value = FileActionState("${ids.size} arquivo(s) movido(s).") }
+                .onSuccess { _action.value = FileActionState(if (ids.size == 1) "1 arquivo movido." else "${ids.size} arquivos movidos.") }
                 .onFailure { _action.value = FileActionState(it.userMessage(), isError = true) }
             clearSelection()
         }
