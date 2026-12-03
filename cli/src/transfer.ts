@@ -45,7 +45,7 @@ async function exists(path: string): Promise<boolean> {
 }
 
 export function safeFileName(name: string | null, file: FileItem): string {
-  const cleaned = (name ?? '').replace(/[/\\\0]/g, '_').replace(/^\.+/, '').trim();
+  const cleaned = (name ?? '').replace(/[/\\\0]/g, '_').replace(/^[\s.]+/, '').trim();
   return cleaned || `arquivo-${file.id}${file.extension ? `.${file.extension}` : ''}`;
 }
 
