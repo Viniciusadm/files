@@ -282,7 +282,7 @@ private fun SelectionActionBar(
         IconButtonBox(Icons.Filled.Close, onClick = onClose, iconSize = 22.dp, contentDescription = "Cancelar seleção")
         Spacer(Modifier.width(8.dp))
         Text(
-            "$count selecionado(s)",
+            if (count == 1) "1 selecionado" else "$count selecionados",
             modifier = Modifier.weight(1f),
             color = colors.foreground,
             fontSize = 14.sp,

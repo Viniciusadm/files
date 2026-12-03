@@ -1031,7 +1031,7 @@ private fun UploadProgressPanel(
             trackColor = colors.border
         )
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${(attachment.uploadProgress * 100).toInt()}% · ${formatBytes(attachment.uploadedBytes)} / ${formatBytes(attachment.totalBytes)} · $label", modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${(attachment.uploadProgress * 100).toInt()}% · ${formatBytes(attachment.uploadedBytes).takeIf { attachment.uploadedBytes > 0 } ?: "0 B"} / ${formatBytes(attachment.totalBytes)} · $label", modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (attachment.uploadStatus == UploadStatus.Failed) {
                 Text("Tentar", modifier = Modifier.clickable { onRetry() }.padding(4.dp), color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
