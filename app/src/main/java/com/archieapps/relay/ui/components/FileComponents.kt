@@ -1065,6 +1065,7 @@ fun formatBytes(bytes: Long): String {
 }
 
 fun formatDate(iso: String): String {
+    if (iso.length < 10) return "—"
     return iso.substring(8, 10) + "/" + iso.substring(5, 7) + "/" + iso.substring(0, 4)
 }
 

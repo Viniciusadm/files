@@ -65,6 +65,7 @@ import com.archieapps.relay.ui.components.FolderAvatar
 import com.archieapps.relay.ui.components.FolderListItem
 import com.archieapps.relay.ui.components.IconButtonBox
 import com.archieapps.relay.ui.components.folderIcon
+import com.archieapps.relay.ui.components.formatDate
 import com.archieapps.relay.ui.components.flattenChannelTree
 import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.withAlpha
@@ -113,7 +114,7 @@ fun SearchScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Row {
                                 Text(result.channel.name, modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text(result.message.createdAt.substring(8, 10) + "/" + result.message.createdAt.substring(5, 7), color = colors.mutedForeground, fontSize = 12.sp)
+                                Text(formatDate(result.message.createdAt).take(5), color = colors.mutedForeground, fontSize = 12.sp)
                             }
                             Text(result.message.content, color = colors.mutedForeground, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
