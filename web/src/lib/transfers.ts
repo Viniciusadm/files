@@ -84,6 +84,7 @@ export class Transfers {
     const name = file.name ?? `arquivo-${file.id}`;
     this.add('download', name, null, file.size, async (signal, report) => {
       const blob = await decryptToBlob(this.service, file, isSecure, { signal, onProgress: report });
+      if (signal.aborted) return;
       saveBlob(blob, name);
     });
   }
