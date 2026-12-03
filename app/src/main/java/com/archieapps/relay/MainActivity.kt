@@ -1,5 +1,6 @@
 package com.archieapps.relay
 
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -237,6 +238,8 @@ private fun AuthenticatedNavHost(
     }
     val messagesViewModel = remember { MessagesViewModel(appContainer.channelsRepository) }
     val channelsState by messagesViewModel.state.collectAsState()
+    val channelsNotice by messagesViewModel.notice.collectAsState()
+    ToastEffect(channelsNotice, messagesViewModel::clearNotice)
     val channels = (channelsState as? UiState.Success)?.data.orEmpty()
     val secureState by appContainer.secureFoldersRepository.state.collectAsState()
     var secureChannels by remember { mutableStateOf(emptyList<com.archieapps.relay.ui.model.Channel>()) }
@@ -312,6 +315,7 @@ private fun AuthenticatedNavHost(
             }
             val state by threadViewModel.state.collectAsState()
             val action by threadViewModel.action.collectAsState()
+            ToastEffect(action.error, threadViewModel::clearActionError)
             var keyConfigured by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { keyConfigured = appContainer.cryptoRepository.hasKey() }
             Shell(MainSection.Messages, navigateMessages, navigateGallery, navigateFiles, showBottomNav = false) {
@@ -349,6 +353,8 @@ private fun AuthenticatedNavHost(
                 FilesViewModel(null, false, appContainer.channelsRepository, appContainer.filesRepository, appContainer.messagesRepository, appContainer.downloadCenter)
             }
             val state by filesViewModel.state.collectAsState()
+            val fileAction by filesViewModel.action.collectAsState()
+            ToastEffect(fileAction?.message, filesViewModel::clearAction)
             val context = LocalContext.current
             Shell(MainSection.Gallery, navigateMessages, navigateGallery, navigateFiles) {
                 GalleryScreen(
@@ -371,6 +377,8 @@ private fun AuthenticatedNavHost(
                 FilesViewModel(null, false, appContainer.channelsRepository, appContainer.filesRepository, appContainer.messagesRepository, appContainer.downloadCenter)
             }
             val state by filesViewModel.state.collectAsState()
+            val fileAction by filesViewModel.action.collectAsState()
+            ToastEffect(fileAction?.message, filesViewModel::clearAction)
             val context = LocalContext.current
             Shell(MainSection.Files, navigateMessages, navigateGallery, navigateFiles) {
                 FilesExplorerScreen(
@@ -403,6 +411,8 @@ private fun AuthenticatedNavHost(
                 FilesViewModel(folderId, false, appContainer.channelsRepository, appContainer.filesRepository, appContainer.messagesRepository, appContainer.downloadCenter)
             }
             val state by filesViewModel.state.collectAsState()
+            val fileAction by filesViewModel.action.collectAsState()
+            ToastEffect(fileAction?.message, filesViewModel::clearAction)
             val context = LocalContext.current
             Shell(MainSection.Files, navigateMessages, navigateGallery, navigateFiles, showBottomNav = false) {
                 FilesExplorerScreen(
@@ -514,6 +524,17 @@ private fun AuthenticatedNavHost(
                     onLock = secureViewModel::lock
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ToastEffect(message: String?, onShown: () -> Unit) {
+    val context = LocalContext.current
+    LaunchedEffect(message) {
+        if (message != null) {
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            onShown()
         }
     }
 }

@@ -20,6 +20,12 @@ import java.io.File
 class MessagesViewModel(private val channelsRepository: ChannelsRepository) : ViewModel() {
     private val _state = MutableStateFlow<UiState<List<Channel>>>(UiState.Loading)
     val state: StateFlow<UiState<List<Channel>>> = _state.asStateFlow()
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    fun clearNotice() {
+        _notice.value = null
+    }
 
     init {
         viewModelScope.launch {
@@ -50,7 +56,7 @@ class MessagesViewModel(private val channelsRepository: ChannelsRepository) : Vi
                 .onSuccess {
                     onDone()
                 }
-                .onFailure { _state.value = UiState.Error(it.userMessage()) }
+                .onFailure { _notice.value = it.userMessage() }
         }
     }
 
@@ -58,7 +64,7 @@ class MessagesViewModel(private val channelsRepository: ChannelsRepository) : Vi
         viewModelScope.launch {
             runCatching { channelsRepository.renameChannel(id, name) }
                 .onSuccess { onDone() }
-                .onFailure { _state.value = UiState.Error(it.userMessage()) }
+                .onFailure { _notice.value = it.userMessage() }
         }
     }
 
@@ -66,7 +72,7 @@ class MessagesViewModel(private val channelsRepository: ChannelsRepository) : Vi
         viewModelScope.launch {
             runCatching { channelsRepository.deleteChannel(id) }
                 .onSuccess { onDone() }
-                .onFailure { _state.value = UiState.Error(it.userMessage()) }
+                .onFailure { _notice.value = it.userMessage() }
         }
     }
 }
@@ -80,6 +86,10 @@ class ThreadViewModel(
     val state: StateFlow<UiState<ThreadUiState>> = _state.asStateFlow()
     private val _action = MutableStateFlow(ThreadActionState())
     val action: StateFlow<ThreadActionState> = _action.asStateFlow()
+
+    fun clearActionError() {
+        _action.value = _action.value.copy(error = null)
+    }
 
     init {
         viewModelScope.launch {
