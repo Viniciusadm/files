@@ -128,7 +128,8 @@ fun CreateChannelDialog(
                             icon = folderIcon(item),
                             onClick = { icon = item },
                             background = if (icon == item) colors.primary.withAlpha(0.12f) else Color.Transparent,
-                            tint = if (icon == item) colors.primary else colors.mutedForeground
+                            tint = if (icon == item) colors.primary else colors.mutedForeground,
+                            contentDescription = folderIconLabel(item) + if (icon == item) " (selecionado)" else ""
                         )
                     }
                 }
@@ -159,4 +160,13 @@ fun CreateChannelDialog(
 
 private fun parseHexColor(value: String): Color {
     return runCatching { Color(("FF" + value.removePrefix("#")).toLong(16)) }.getOrDefault(Color(0xFF3390EC))
+}
+
+private fun folderIconLabel(name: String): String = when (name) {
+    "Inbox" -> "Ícone caixa de entrada"
+    "Briefcase" -> "Ícone maleta"
+    "GraduationCap" -> "Ícone capelo"
+    "Image" -> "Ícone imagem"
+    "Star" -> "Ícone estrela"
+    else -> "Ícone pasta"
 }
