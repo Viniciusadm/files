@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -31,8 +32,15 @@ class MessagesViewModel(private val channelsRepository: ChannelsRepository) : Vi
 
     fun load() {
         viewModelScope.launch {
+            if (_state.value is UiState.Error) _state.value = UiState.Loading
             runCatching { channelsRepository.refreshFromRemote() }
-                .onFailure { _state.value = UiState.Error(it.userMessage()) }
+                .onSuccess {
+                    if (_state.value !is UiState.Success) {
+                        val channels = runCatching { channelsRepository.getChannels() }.getOrDefault(emptyList())
+                        _state.value = if (channels.isEmpty()) UiState.Empty else UiState.Success(channels)
+                    }
+                }
+                .onFailure { if (_state.value !is UiState.Success) _state.value = UiState.Error(it.userMessage()) }
         }
     }
 
@@ -85,8 +93,17 @@ class ThreadViewModel(
 
     fun load() {
         viewModelScope.launch {
-            runCatching { messagesRepository.refreshMessagesFromRemote(folderId) }.onFailure {
-                _state.value = UiState.Error(it.userMessage())
+            if (_state.value is UiState.Error) _state.value = UiState.Loading
+            runCatching { messagesRepository.refreshMessagesFromRemote(folderId) }.onSuccess {
+                if (_state.value !is UiState.Success) {
+                    runCatching {
+                        val channel = channelsRepository.getChannel(folderId)
+                        val messages = messagesRepository.observeMessages(folderId).first()
+                        if (channel == null) UiState.Empty else UiState.Success(ThreadUiState(channel, messages))
+                    }.onSuccess { _state.value = it }.onFailure { _state.value = UiState.Error(it.userMessage()) }
+                }
+            }.onFailure {
+                if (_state.value !is UiState.Success) _state.value = UiState.Error(it.userMessage())
             }
         }
     }

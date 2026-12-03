@@ -297,7 +297,8 @@ private fun AuthenticatedNavHost(
                     onNavigateSearch = { navController.navigate(AppRoutes.search(it)) },
                     onRenameChannel = { id, name -> messagesViewModel.renameChannel(id, name) },
                     onDeleteChannel = { id -> messagesViewModel.deleteChannel(id) },
-                    onCreateSubfolder = { parentId, name, icon, color, isSecure -> createSubfolder(name, icon, color, isSecure, parentId) }
+                    onCreateSubfolder = { parentId, name, icon, color, isSecure -> createSubfolder(name, icon, color, isSecure, parentId) },
+                    onRetry = messagesViewModel::load
                 )
             }
         }
@@ -338,7 +339,8 @@ private fun AuthenticatedNavHost(
                     onReorderListItems = threadViewModel::reorderListItems,
                     onRetryUpload = threadViewModel::retryUpload,
                     onCancelUpload = threadViewModel::cancelUpload,
-                    onDownload = threadViewModel::downloadToCache
+                    onDownload = threadViewModel::downloadToCache,
+                    onRetry = threadViewModel::load
                 )
             }
         }
@@ -359,7 +361,8 @@ private fun AuthenticatedNavHost(
                     onGroupModeChange = filesViewModel::onGalleryGroupModeChange,
                     onSelectGalleryFolder = filesViewModel::onSelectGalleryFolder,
                     onEnsureLocalFile = filesViewModel::ensureLocalFile,
-                    onOpenFile = { file, localFile -> openFile(context, localFile, file.mimeType).getOrThrow() }
+                    onOpenFile = { file, localFile -> openFile(context, localFile, file.mimeType).getOrThrow() },
+                    onRetry = filesViewModel::load
                 )
             }
         }
@@ -386,7 +389,8 @@ private fun AuthenticatedNavHost(
                     onDeleteFile = filesViewModel::deleteFile,
                     onMoveFile = filesViewModel::moveFile,
                     onToggleFavorite = filesViewModel::toggleFavorite,
-                    onRenameFile = filesViewModel::renameFile
+                    onRenameFile = filesViewModel::renameFile,
+                    onRetry = filesViewModel::load
                 )
             }
         }
@@ -417,7 +421,8 @@ private fun AuthenticatedNavHost(
                     onDeleteFile = filesViewModel::deleteFile,
                     onMoveFile = filesViewModel::moveFile,
                     onToggleFavorite = filesViewModel::toggleFavorite,
-                    onRenameFile = filesViewModel::renameFile
+                    onRenameFile = filesViewModel::renameFile,
+                    onRetry = filesViewModel::load
                 )
             }
         }

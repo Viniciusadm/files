@@ -229,7 +229,9 @@ fun EmptyState(
     title: String,
     description: String?,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Filled.Inbox
+    icon: ImageVector = Icons.Filled.Inbox,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
 ) {
     val colors = FlesTheme.colors
     Column(
@@ -251,6 +253,10 @@ fun EmptyState(
         if (description != null) {
             Spacer(Modifier.height(4.dp))
             Text(description, color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+        }
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(16.dp))
+            AppButton(text = actionLabel, onClick = onAction, variant = AppButtonVariant.Outline)
         }
     }
 }

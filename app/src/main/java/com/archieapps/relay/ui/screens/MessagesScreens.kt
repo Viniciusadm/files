@@ -65,7 +65,8 @@ fun MessagesScreen(
     onNavigateSearch: (String) -> Unit,
     onRenameChannel: (String, String) -> Unit = { _, _ -> },
     onDeleteChannel: (String) -> Unit = {},
-    onCreateSubfolder: (String, String, String, String, Boolean) -> Unit = { _, _, _, _, _ -> }
+    onCreateSubfolder: (String, String, String, String, Boolean) -> Unit = { _, _, _, _, _ -> },
+    onRetry: () -> Unit = {}
 ) {
     val colors = FlesTheme.colors
     var query by remember { mutableStateOf("") }
@@ -104,7 +105,7 @@ fun MessagesScreen(
                 CircularProgressIndicator(color = colors.primary)
             }
             UiState.Empty -> EmptyState(title = "Sem conversas", description = null, icon = Icons.Filled.Message, modifier = Modifier.fillMaxSize())
-            is UiState.Error -> EmptyState(title = "Erro ao carregar", description = state.message, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize())
+            is UiState.Error -> EmptyState(title = "Erro ao carregar", description = state.message, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
             is UiState.Success -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 96.dp)
@@ -181,7 +182,8 @@ fun ThreadScreen(
     onReorderListItems: (String, List<String>) -> Unit,
     onRetryUpload: (String) -> Unit,
     onCancelUpload: (String) -> Unit,
-    onDownload: suspend (Attachment) -> File
+    onDownload: suspend (Attachment) -> File,
+    onRetry: () -> Unit = {}
 ) {
     var createSubfolderOpen by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
@@ -191,7 +193,7 @@ fun ThreadScreen(
                 CircularProgressIndicator(color = FlesTheme.colors.primary)
             }
             UiState.Empty -> EmptyThreadScreen()
-            is UiState.Error -> EmptyState(title = "Erro ao carregar", description = state.message, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize())
+            is UiState.Error -> EmptyState(title = "Erro ao carregar", description = state.message, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
             is UiState.Success -> {
                 Column(modifier = Modifier.fillMaxSize()) {
                     ChatHeader(

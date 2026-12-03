@@ -69,6 +69,7 @@ class FilesViewModel(
 
     fun load() {
         viewModelScope.launch {
+            if (_state.value.error != null) _state.update { it.copy(loading = true, error = null) }
             runCatching {
                 val current = _state.value
                 val folder = folderId?.let { channelsRepository.getChannel(it) }

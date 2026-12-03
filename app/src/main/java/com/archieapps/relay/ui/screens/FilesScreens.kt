@@ -65,7 +65,8 @@ fun GalleryScreen(
     onGroupModeChange: (GalleryGroupMode) -> Unit,
     onSelectGalleryFolder: (String?) -> Unit,
     onEnsureLocalFile: suspend (FileItem) -> File,
-    onOpenFile: suspend (FileItem, File) -> Unit
+    onOpenFile: suspend (FileItem, File) -> Unit,
+    onRetry: () -> Unit = {}
 ) {
     val colors = FlesTheme.colors
     var selectedFile by remember { mutableStateOf<FileItem?>(null) }
@@ -125,7 +126,7 @@ fun GalleryScreen(
                 CircularProgressIndicator(color = colors.primary)
             }
         } else if (state.error != null) {
-            EmptyState(title = "Erro ao carregar", description = state.error, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize())
+            EmptyState(title = "Erro ao carregar", description = state.error, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
         } else if (showingFolders) {
             if (folderGroups.isEmpty()) {
                 EmptyState(title = "Sem mídias por aqui", description = null, icon = Icons.Filled.PhotoLibrary, modifier = Modifier.fillMaxSize())

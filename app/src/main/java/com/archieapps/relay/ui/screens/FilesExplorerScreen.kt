@@ -82,7 +82,8 @@ fun FilesExplorerScreen(
     onDeleteFile: (String) -> Unit = {},
     onMoveFile: (String, String) -> Unit = { _, _ -> },
     onToggleFavorite: (String) -> Unit = {},
-    onRenameFile: (String, String) -> Unit = { _, _ -> }
+    onRenameFile: (String, String) -> Unit = { _, _ -> },
+    onRetry: () -> Unit = {}
 ) {
     val colors = FlesTheme.colors
     var selectedFile by remember { mutableStateOf<FileItem?>(null) }
@@ -136,7 +137,7 @@ fun FilesExplorerScreen(
                 CircularProgressIndicator(color = colors.primary)
             }
         } else if (state.error != null) {
-            EmptyState(title = "Erro ao carregar", description = state.error, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize())
+            EmptyState(title = "Erro ao carregar", description = state.error, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
         } else if (subfolders.isEmpty() && files.isEmpty()) {
             EmptyState(
                 title = if (isRoot) "Sem pastas por aqui" else "Pasta vazia",
