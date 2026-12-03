@@ -55,7 +55,10 @@ export function normalizeKind(value: string | null | undefined, fileName: string
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  let exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const digits = (value: number) => (exponent === 0 || value >= 100 ? 0 : 1);
+  const rounded = (value: number) => Math.round(value * 10 ** digits(value)) / 10 ** digits(value);
+  if (exponent < units.length - 1 && rounded(bytes / 1024 ** exponent) >= 1024) exponent++;
   const value = bytes / 1024 ** exponent;
-  return `${value.toLocaleString('pt-BR', { maximumFractionDigits: exponent === 0 || value >= 100 ? 0 : 1 })} ${units[exponent]}`;
+  return `${value.toLocaleString('pt-BR', { maximumFractionDigits: digits(value) })} ${units[exponent]}`;
 }
