@@ -6,6 +6,7 @@ export interface Library {
   folders: Folder[];
   messages: Message[];
   files: FileItem[];
+  syncedAt: string | null;
 }
 
 export class Context {
@@ -33,12 +34,12 @@ export class Context {
     this.library ??= (async () => {
       const folders = await this.service.folders();
       const secureById = new Map(folders.map((folder) => [folder.id, folder.isSecure]));
-      const { messages: remote } = await this.service.sync(null);
+      const { messages: remote, syncedAt } = await this.service.sync(null);
       const messages = await Promise.all(
         remote.filter((message) => !message.deletedAt).map((message) => this.service.decryptMessage(message, secureById.get(String(message.folderId)) ?? Boolean(message.folderIsSecure))),
       );
       const files = messages.flatMap((message) => message.attachments).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || Number(b.id) - Number(a.id));
-      return { folders, messages, files };
+      return { folders, messages, files, syncedAt };
     })();
     return this.library;
   }

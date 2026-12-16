@@ -16,6 +16,7 @@ import { resolve } from 'node:path';
 import { effective, loadConfig, updateConfig } from './config.ts';
 import { Context, describeError } from './context.ts';
 import { CliError, formatDate, info, printJson, progressReporter, table } from './output.ts';
+import { notify } from './notify.ts';
 import { ask, readStdin } from './prompt.ts';
 import { downloadTo, expandPaths, fileSource } from './transfer.ts';
 
@@ -188,22 +189,37 @@ program
   .option('-t, --to <folder>', 'pasta de destino (nome, caminho Pai/Filha ou #id)')
   .option('-m, --message <text>', 'texto junto com o arquivo')
   .option('-r, --recursive', 'enviar o conteúdo de pastas')
+  .option('--notify', 'mostrar uma notificação na área de trabalho')
   .option('--json', 'saída em JSON')
-  .action(async (paths: string[], options: { to?: string; message?: string; recursive?: boolean; json?: boolean }) => {
-    const context = await Context.open();
-    const files = await expandPaths(paths, Boolean(options.recursive));
-    const folder = await context.targetFolder(options.to);
+  .action(async (paths: string[], options: { to?: string; message?: string; recursive?: boolean; notify?: boolean; json?: boolean }) => {
     const sent: unknown[] = [];
-    for (const path of files) {
-      const source = await fileSource(path);
-      const progress = options.json ? null : progressReporter(source.name);
-      try {
-        const message = await context.service.sendFile(folder, source, { onProgress: progress?.update, text: options.message });
-        progress?.done(`→ ${folder.name}`);
-        sent.push(...message.attachments.map((file) => fileJson(file, folder.name ?? undefined)));
-      } finally {
-        await source.close();
+    const names: string[] = [];
+    try {
+      const context = await Context.open();
+      const files = await expandPaths(paths, Boolean(options.recursive));
+      const folder = await context.targetFolder(options.to);
+      for (const path of files) {
+        const source = await fileSource(path);
+        const progress = options.json ? null : progressReporter(source.name);
+        try {
+          const message = await context.service.sendFile(folder, source, { onProgress: progress?.update, text: options.message });
+          progress?.done(`→ ${folder.name}`);
+          names.push(source.name);
+          sent.push(...message.attachments.map((file) => fileJson(file, folder.name ?? undefined)));
+        } finally {
+          await source.close();
+        }
       }
+    } catch (error) {
+      if (options.notify) {
+        const partial = names.length > 0 ? `${names.length} arquivo(s) enviado(s) antes do erro. ` : '';
+        await notify('Falha ao enviar para o celular', `${partial}${describeError(error)}`, 'dialog-error');
+      }
+      throw error;
+    }
+    if (options.notify) {
+      if (names.length === 0) await notify('Nada para enviar', 'Nenhum arquivo encontrado na seleção.');
+      else await notify('Enviado para o celular', names.length === 1 ? names[0]! : `${names.length} arquivos`);
     }
     if (options.json) printJson(sent);
   });
@@ -262,15 +278,16 @@ program
   .option('-o, --out <dir>', 'pasta de saída', '.')
   .option('--delete', 'apagar do servidor depois de baixar (mover para o PC)')
   .option('-w, --watch [seconds]', 'continuar verificando a cada N segundos (padrão 10)', (value) => Number.parseInt(value, 10))
+  .option('--notify', 'mostrar uma notificação a cada arquivo recebido')
   .option('--json', 'saída em JSON (uma linha por arquivo)')
-  .action(async (folderReference: string | undefined, options: { out: string; delete?: boolean; watch?: number | boolean; json?: boolean }) => {
+  .action(async (folderReference: string | undefined, options: { out: string; delete?: boolean; watch?: number | boolean; notify?: boolean; json?: boolean }) => {
     const directory = resolve(options.out);
     await mkdir(directory, { recursive: true });
     const interval = typeof options.watch === 'number' && options.watch > 0 ? options.watch : 10;
-    const runOnce = async (): Promise<number> => {
+    const runOnce = async (): Promise<{ count: number; syncedAt: string | null }> => {
       const context = await Context.open();
       const folder = folderReference ? await context.requireFolder(folderReference) : await context.targetFolder(undefined);
-      const { files } = await context.load();
+      const { files, syncedAt } = await context.load();
       const stateKey = `${effective(context.config).server}#${folder.id}`;
       const pulled = new Set(context.config.pulled?.[stateKey] ?? []);
       const pending = files.filter((file) => file.folderId === folder.id && !pulled.has(file.id)).reverse();
@@ -284,18 +301,22 @@ program
           config.pulled[stateKey] = [...pulled].filter((id) => current.has(id) || id === file.id);
         });
         if (options.json) process.stdout.write(`${JSON.stringify({ ...fileJson(file, folder.name ?? undefined), path })}\n`);
+        if (options.notify) await notify('Chegou do celular', path);
       }
-      return pending.length;
+      return { count: pending.length, syncedAt };
     };
     if (!options.watch) {
-      const count = await runOnce();
+      const { count } = await runOnce();
       if (count === 0 && !options.json) info('Nada novo.');
       return;
     }
     info(`Observando a cada ${interval}s… (Ctrl+C para parar)`);
+    let since: string | null = null;
     for (;;) {
       try {
-        await runOnce();
+        const delta: { messages: unknown[]; syncedAt: string | null } | null = since ? await (await Context.open()).service.sync(since) : null;
+        if (!delta || delta.messages.length > 0) since = (await runOnce()).syncedAt;
+        else since = delta.syncedAt ?? since;
       } catch (error) {
         info(`! ${describeError(error)}`);
       }

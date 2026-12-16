@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -42,6 +42,7 @@ let channels: Array<{ id: number; name: string; parentId: string | null; isSecur
 let messages: StoredMessage[] = [];
 let uploads = new Map<string, { meta: Record<string, unknown>; chunks: Buffer[] }>();
 let log: string[] = [];
+let syncs: Array<string | null> = [];
 
 function send(response: import('node:http').ServerResponse, status: number, body: unknown) {
   response.writeHead(status, { 'Content-Type': 'application/json' });
@@ -89,7 +90,10 @@ before(async () => {
       return send(response, 201, { ...folder, updatedAt: null, lastMessage: null });
     }
     if (method === 'GET' && path === 'messages/sync') {
-      return send(response, 200, { messages: messages.map(remoteMessage), nextCursor: null, syncedAt: 'T' });
+      const since = url.searchParams.get('since');
+      syncs.push(since);
+      const changed = messages.filter((message) => !since || message.id > Number(since));
+      return send(response, 200, { messages: changed.map(remoteMessage), nextCursor: null, syncedAt: String(nextId - 1) });
     }
     if (method === 'POST' && path === 'uploads') {
       const meta = json();
@@ -166,6 +170,7 @@ beforeEach(async () => {
   messages = [];
   uploads = new Map();
   log = [];
+  syncs = [];
 });
 
 function relay(args: string[], options: { env?: Record<string, string | undefined>; input?: string } = {}): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -288,6 +293,39 @@ describe('relay CLI', () => {
     assert.equal(channels.at(-1)!.parentId, '1');
     const paths = JSON.parse((await relay(['folders', '--json'])).stdout).map((folder: { path: string }) => folder.path);
     assert.deepEqual(paths, ['Transferências', 'Transferências/Projetos/Sub']);
+  });
+
+  it('watches with incremental syncs and downloads what arrives later', async () => {
+    await writeFile(join(work, 'a.txt'), 'primeiro');
+    await writeFile(join(work, 'b.txt'), 'segundo');
+    assert.equal((await relay(['mkdir', 'Para o PC'])).code, 0);
+    assert.equal((await relay(['send', 'a.txt', '-t', 'Para o PC'])).code, 0);
+    syncs = [];
+    const child = spawn(process.execPath, ['--experimental-transform-types', '--no-warnings', MAIN, 'pull', 'Para o PC', '-o', 'chegou', '--watch', '1'], {
+      cwd: work,
+      stdio: 'ignore',
+      env: { ...process.env, RELAY_CONFIG_DIR: join(work, 'config'), RELAY_SERVER: baseUrl, RELAY_TOKEN: 'manage_e2e', RELAY_KEY: key.encoded },
+    });
+    const until = async (condition: () => boolean | Promise<boolean>) => {
+      const limit = Date.now() + 15_000;
+      while (!(await condition())) {
+        if (Date.now() > limit) throw new Error('tempo esgotado');
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    };
+    const arrived = (name: string) => readFile(join(work, 'chegou', name), 'utf8').catch(() => null);
+    try {
+      await until(async () => (await arrived('a.txt')) === 'primeiro');
+      await until(() => syncs.length >= 3);
+      assert.equal(syncs.filter((since) => since === null).length, 1);
+      assert.equal((await relay(['send', 'b.txt', '-t', 'Para o PC'])).code, 0);
+      await until(async () => (await arrived('b.txt')) === 'segundo');
+    } finally {
+      const closed = new Promise((resolve) => child.once('close', resolve));
+      child.kill();
+      await closed;
+    }
+    assert.deepEqual((await readdir(join(work, 'chegou'))).sort(), ['a.txt', 'b.txt']);
   });
 
   it('refuses folders without -r', async () => {
