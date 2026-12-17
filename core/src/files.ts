@@ -74,6 +74,8 @@ interface SecureMeta {
   keySalt: string | null;
   keyIterations: number | null;
   keyEnvelope: string | null;
+  attemptsLeft?: number;
+  lockedForSeconds?: number;
 }
 
 export interface Folder {
@@ -191,7 +193,7 @@ export class RelayService {
 
   async unlockSecure(pin: string): Promise<void> {
     if (!/^\d{4}$/.test(pin)) throw new KeyError('Informe o PIN de 4 dígitos.');
-    const meta = await this.api.get<SecureMeta>('user/secure-folders/meta');
+    const meta = await this.verifySecurePin(pin);
     if (!meta.configured || !meta.keySalt || !meta.keyIterations || !meta.keyEnvelope) {
       throw new KeyError('As pastas seguras ainda não foram configuradas no celular.');
     }
@@ -208,6 +210,21 @@ export class RelayService {
       throw new KeyError('PIN incorreto.');
     }
     this.secureKey = RelayKey.fromRaw(raw);
+  }
+
+  private async verifySecurePin(pin: string): Promise<SecureMeta> {
+    const current = await this.api.get<SecureMeta>('user/secure-folders/meta');
+    if (!current.configured) return current;
+    try {
+      return await this.api.post<SecureMeta>('user/secure-folders/verify', { pin });
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      if (error.status === 423) throw new KeyError(error.message);
+      if (error.status !== 422) throw error;
+      const { attemptsLeft } = await this.api.get<SecureMeta>('user/secure-folders/meta');
+      if (attemptsLeft === undefined) throw new KeyError('PIN incorreto.');
+      throw new KeyError(`PIN incorreto. ${attemptsLeft === 1 ? 'Resta 1 tentativa' : `Restam ${attemptsLeft} tentativas`}.`);
+    }
   }
 
   lockSecure(): void {

@@ -112,7 +112,7 @@ describe('RelayService secure folders', () => {
     const key = RelayKey.generate();
     const secure = RelayKey.generate();
     const meta = await secureSetup(key, '1234', secure);
-    const { api, calls } = server(({ path, json }) => (path === 'user/secure-folders/meta' ? ok(meta) : ok({ id: 1, ...json })));
+    const { api, calls } = server(({ path, json }) => (path.startsWith('user/secure-folders/') ? ok(meta) : ok({ id: 1, ...json })));
     const service = new RelayService(api, key);
     expect(await service.secureConfigured()).toBe(true);
     expect(service.secureUnlocked).toBe(false);
@@ -136,6 +136,22 @@ describe('RelayService secure folders', () => {
     const { api } = server(() => ok(meta));
     const service = new RelayService(api, key);
     await expect(service.unlockSecure('4321')).rejects.toThrow('PIN incorreto.');
+    expect(service.secureUnlocked).toBe(false);
+  });
+
+  it('reports the attempts left and the lock coming from the server', async () => {
+    const key = RelayKey.generate();
+    const meta = await secureSetup(key, '1234', RelayKey.generate());
+    let attemptsLeft = 2;
+    const { api, calls } = server(({ path }) => {
+      if (path.endsWith('/meta')) return ok({ ...meta, attemptsLeft });
+      attemptsLeft -= 1;
+      return attemptsLeft > 0 ? fail(422, 'PIN inválido.') : fail(423, 'Muitas tentativas erradas. Tente de novo em 15 min.');
+    });
+    const service = new RelayService(api, key);
+    await expect(service.unlockSecure('0000')).rejects.toThrow('PIN incorreto. Resta 1 tentativa.');
+    await expect(service.unlockSecure('0000')).rejects.toThrow('Tente de novo em 15 min.');
+    expect(calls.filter((call) => call.path.endsWith('/verify')).map((call) => call.json.pin)).toEqual(['0000', '0000']);
     expect(service.secureUnlocked).toBe(false);
   });
 
