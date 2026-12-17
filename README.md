@@ -82,15 +82,18 @@ relay pair                                 # type the code on the phone
 
 | Command | What it does |
 | --- | --- |
+| `relay send -k <folder…> [-t parent]` | Uploads a folder and recreates it and its subfolders. Running it again only sends what is missing |
 | `relay send <files…> [-t folder] [-m text] [-r]` | Uploads files. Without `-t`, they go to the **Transferências** folder, created on first use |
 | `relay note "text"` / `echo text \| relay note -` | Sends a note (a link to open on the phone, for example) |
 | `relay pull [folder] [-o dir] [--delete] [--watch [s]]` | Downloads what arrived since the last pull; `--delete` moves instead of copying; `--watch` keeps going; `--notify` shows a desktop notification |
+| `relay copy [folder] [--notify]` | Puts the last received item in the clipboard: text, picture or file (needs `xclip`, and ImageMagick for non-PNG pictures) |
+| `relay link [folder] [--notify]` | Uploads an **unencrypted** copy of the last received file and copies a public link that lasts 5 minutes |
 | `relay get <name or #id…>` / `relay get --latest 3` | Downloads specific files |
 | `relay ls [folder] [--all]`, `relay folders` | Lists files and folders |
 | `relay rm`, `relay mkdir`, `relay status`, `relay key show` | Housekeeping |
 | `relay config --default-folder <name>` | Changes the folder used when none is given |
 
-On a Linux desktop with Nemo, `cli/desktop/install.sh` installs the `relay` command in `~/.local/bin`, an "Enviar para o celular" entry in the right-click menu and the `relay-pull` systemd user service, which saves whatever arrives in the **Para o PC** folder to `Downloads/Relay` and shows a notification. Receiving from a folder other than **Transferências** keeps the computer from downloading what it has just sent. After `relay login` and `relay pair`, run `relay mkdir "Para o PC"` and `systemctl --user enable --now relay-pull`. `RELAY_INBOX` and `RELAY_OUTPUT` change the two folders at install time.
+On a Linux desktop with Nemo, `cli/desktop/install.sh` installs the `relay` command in `~/.local/bin` and an "Enviar para o celular" entry in the right-click menu. Nothing runs in the background: it prints the `pull`, `copy` and `link` commands to bind to keyboard shortcuts, reading from the **Para o PC** folder so the computer does not download what it has just sent. After `relay login` and `relay pair`, run `relay mkdir "Para o PC"`. `RELAY_INBOX` and `RELAY_OUTPUT` change the two folders used in those commands.
 
 Every listing command takes `--json`. For scripts and CI, the environment variables `RELAY_SERVER`, `RELAY_TOKEN`, `RELAY_KEY`, `RELAY_PIN`, `RELAY_FOLDER` and `RELAY_CONFIG_DIR` override the saved config (`~/.config/relay/config.json`, mode 600).
 

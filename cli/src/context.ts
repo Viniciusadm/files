@@ -91,6 +91,16 @@ export class Context {
     return created;
   }
 
+  async latestMessage(reference: string | undefined, withFiles = false): Promise<{ folder: Folder; message: Message }> {
+    const folder = await this.targetFolder(reference);
+    const { messages } = await this.load();
+    const message = messages
+      .filter((item) => item.folderId === folder.id && (item.attachments.length > 0 || (!withFiles && Boolean(item.text?.trim()))))
+      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || Number(b.id) - Number(a.id))[0];
+    if (!message) throw new CliError(`Nada para usar na pasta "${folder.name}".`);
+    return { folder, message };
+  }
+
   async resolveFiles(references: string[], folderReference?: string): Promise<FileItem[]> {
     const { files } = await this.load();
     const folder = folderReference ? await this.requireFolder(folderReference) : null;

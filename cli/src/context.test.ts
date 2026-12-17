@@ -193,3 +193,25 @@ describe('Context library', () => {
     await assert.rejects(context.resolveFiles(['#100'], 'B'), /não encontrado/);
   });
 });
+
+describe('latestMessage', () => {
+  it('picks the newest item of the folder and skips notes when a file is needed', async () => {
+    channels = [await channel(1, 'Para o PC'), await channel(2, 'Outra')];
+    const note = { ...(await message(12, 1, [])), type: 'text', content: await key.encryptText('oi'), createdAt: '2026-01-03' };
+    messages = [
+      { ...(await message(10, 1, [[100, 'velho.txt', '2026-01-01']])), createdAt: '2026-01-01' },
+      { ...(await message(11, 1, [[101, 'novo.txt', '2026-01-02']])), createdAt: '2026-01-02' },
+      note,
+      { ...(await message(13, 2, [[102, 'alheio.txt', '2026-01-04']])), createdAt: '2026-01-04' },
+    ];
+    const context = await Context.open();
+    assert.equal((await context.latestMessage('Para o PC')).message.text, 'oi');
+    assert.equal((await context.latestMessage('Para o PC', true)).message.attachments[0]!.name, 'novo.txt');
+  });
+
+  it('explains when the folder is empty', async () => {
+    channels = [await channel(1, 'Para o PC')];
+    const context = await Context.open();
+    await assert.rejects(context.latestMessage('Para o PC'), CliError);
+  });
+});

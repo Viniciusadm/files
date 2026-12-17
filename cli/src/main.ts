@@ -10,14 +10,17 @@ import {
   type FileItem,
 } from '@relay/core';
 import { Command, Option } from 'commander';
-import { mkdir } from 'node:fs/promises';
-import { hostname } from 'node:os';
-import { resolve } from 'node:path';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { homedir, hostname, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { copyFiles, copyImage, copyText, isClipboardImage } from './clipboard.ts';
 import { effective, loadConfig, updateConfig } from './config.ts';
 import { Context, describeError } from './context.ts';
 import { CliError, formatDate, info, printJson, progressReporter, table } from './output.ts';
 import { notify } from './notify.ts';
 import { ask, readStdin } from './prompt.ts';
+import { createPublicLink } from './share.ts';
+import { sendTree, type TreeResult } from './tree.ts';
 import { downloadTo, expandPaths, fileSource } from './transfer.ts';
 
 const program = new Command();
@@ -27,6 +30,38 @@ program
   .description('Envia e recebe arquivos criptografados entre o computador e o celular (Relay).')
   .version('1.0.0')
   .showHelpAfterError();
+
+async function sendFolders(paths: string[], options: { to?: string; notify?: boolean; json?: boolean }): Promise<void> {
+  const context = await Context.open();
+  const parent = options.to ? await context.requireFolder(options.to) : null;
+  const total: TreeResult = { sent: 0, skipped: 0, failed: [] };
+  for (const path of paths) {
+    const result = await sendTree(context, path, {
+      parent,
+      jobs: 4,
+      onStep: (done, count, label) => {
+        if (!options.json && (done % 25 === 0 || done === count)) info(`${done}/${count}  ${label}`);
+      },
+    });
+    total.sent += result.sent;
+    total.skipped += result.skipped;
+    total.failed.push(...result.failed);
+  }
+  if (options.json) printJson(total);
+  else info(`${total.sent} enviado(s), ${total.skipped} já estavam no Relay, ${total.failed.length} com erro.`);
+  for (const failure of total.failed) info(`✗ ${failure.path}: ${failure.reason}`);
+  if (total.failed.length > 0) throw new CliError('Alguns arquivos não foram enviados. Rode o mesmo comando de novo para completar.');
+  if (options.notify) await notify('Enviado para o celular', `${total.sent} arquivos`);
+}
+
+async function notifyingFailure(title: string, enabled: boolean | undefined, action: () => Promise<void>): Promise<void> {
+  try {
+    await action();
+  } catch (error) {
+    if (enabled) await notify(title, describeError(error), 'dialog-error');
+    throw error;
+  }
+}
 
 function fileRow(file: FileItem, folderPath: string): string[] {
   return [`#${file.id}`, file.name ?? '🔒', formatBytes(file.size), formatDate(file.createdAt), folderPath];
@@ -189,9 +224,15 @@ program
   .option('-t, --to <folder>', 'pasta de destino (nome, caminho Pai/Filha ou #id)')
   .option('-m, --message <text>', 'texto junto com o arquivo')
   .option('-r, --recursive', 'enviar o conteúdo de pastas')
+  .option('-k, --keep-folders', 'recriar no Relay a pasta e as subpastas enviadas')
   .option('--notify', 'mostrar uma notificação na área de trabalho')
   .option('--json', 'saída em JSON')
-  .action(async (paths: string[], options: { to?: string; message?: string; recursive?: boolean; notify?: boolean; json?: boolean }) => {
+  .action(async (paths: string[], options: { to?: string; message?: string; recursive?: boolean; keepFolders?: boolean; notify?: boolean; json?: boolean }) => {
+    if (options.keepFolders) {
+      if (options.message) throw new CliError('Use --message só sem --keep-folders.');
+      await notifyingFailure('Falha ao enviar para o celular', options.notify, () => sendFolders(paths, options));
+      return;
+    }
     const sent: unknown[] = [];
     const names: string[] = [];
     try {
@@ -306,8 +347,12 @@ program
       return { count: pending.length, syncedAt };
     };
     if (!options.watch) {
-      const { count } = await runOnce();
-      if (count === 0 && !options.json) info('Nada novo.');
+      await notifyingFailure('Falha ao receber do celular', options.notify, async () => {
+        const { count } = await runOnce();
+        if (count > 0) return;
+        if (!options.json) info('Nada novo.');
+        if (options.notify) await notify('Nada novo do celular', 'Tudo o que chegou já foi baixado.');
+      });
       return;
     }
     info(`Observando a cada ${interval}s… (Ctrl+C para parar)`);
@@ -322,6 +367,62 @@ program
       }
       await new Promise((done) => setTimeout(done, interval * 1000));
     }
+  });
+
+program
+  .command('copy [folder]')
+  .alias('copiar')
+  .description('Copia o último item recebido para a área de transferência: texto, imagem ou arquivo.')
+  .option('--notify', 'mostrar uma notificação na área de trabalho')
+  .action(async (folderReference: string | undefined, options: { notify?: boolean }) => {
+    await notifyingFailure('Falha ao copiar', options.notify, async () => {
+      const context = await Context.open();
+      const { folder, message } = await context.latestMessage(folderReference);
+      let summary: string;
+      if (message.attachments.length === 0) {
+        await copyText(message.text!);
+        summary = message.text!.length > 80 ? `${message.text!.slice(0, 80)}…` : message.text!;
+      } else {
+        const directory = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'relay', 'clipboard');
+        await rm(directory, { recursive: true, force: true });
+        await mkdir(directory, { recursive: true, mode: 0o700 });
+        const paths: string[] = [];
+        for (const file of message.attachments) paths.push(await downloadTo(context.service, file, folder.isSecure, directory));
+        const [first] = message.attachments;
+        if (paths.length === 1 && isClipboardImage(first!.mimeType)) await copyImage(paths[0]!, first!.mimeType!, join(directory, '.imagem.png'));
+        else await copyFiles(paths);
+        summary = paths.length === 1 ? first!.name ?? 'Arquivo' : `${paths.length} arquivos`;
+      }
+      info('✓ Copiado para a área de transferência.');
+      if (options.notify) await notify('Copiado do celular', summary, 'edit-copy');
+    });
+  });
+
+program
+  .command('link [folder]')
+  .description('Cria um link público de 5 minutos para o último arquivo recebido e copia o endereço.')
+  .option('--notify', 'mostrar uma notificação na área de trabalho')
+  .action(async (folderReference: string | undefined, options: { notify?: boolean }) => {
+    await notifyingFailure('Falha ao criar o link', options.notify, async () => {
+      const context = await Context.open();
+      const { folder, message } = await context.latestMessage(folderReference, true);
+      const directory = await mkdtemp(join(tmpdir(), 'relay-link-'));
+      const urls: string[] = [];
+      try {
+        for (const file of message.attachments) {
+          const path = await downloadTo(context.service, file, folder.isSecure, directory);
+          urls.push((await createPublicLink(context.service.api, path, file.name ?? 'arquivo', file.mimeType)).url);
+        }
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+      await copyText(urls.join('\n'));
+      process.stdout.write(`${urls.join('\n')}\n`);
+      if (options.notify) {
+        const names = urls.length === 1 ? message.attachments[0]!.name ?? 'Arquivo' : `${urls.length} arquivos`;
+        await notify('Link copiado, vale 5 minutos', names, 'edit-copy');
+      }
+    });
   });
 
 program

@@ -9,10 +9,9 @@ output="${RELAY_OUTPUT:-$downloads/Relay}"
 library="$HOME/.local/share/relay"
 command="$HOME/.local/bin/relay"
 actions="$HOME/.local/share/nemo/actions"
-units="$HOME/.config/systemd/user"
 
 npm run build --prefix "$cli"
-mkdir -p "$library" "$(dirname "$command")" "$actions" "$units" "$output"
+mkdir -p "$library" "$(dirname "$command")" "$actions" "$output"
 install -m 755 "$cli/dist/relay.mjs" "$library/relay.mjs"
 
 cat > "$command" <<EOF
@@ -31,24 +30,9 @@ Selection=notnone
 Extensions=any;
 EOF
 
-cat > "$units/relay-pull.service" <<EOF
-[Unit]
-Description=Relay - recebe arquivos do celular
-After=graphical-session.target
-
-[Service]
-Type=simple
-ExecStart="$command" pull "$folder" --out "$output" --watch 15 --notify
-Restart=always
-RestartSec=30
-SyslogIdentifier=relay-pull
-
-[Install]
-WantedBy=default.target
-EOF
-systemctl --user daemon-reload
-
 echo "Instalado. Pasta de recebimento: $output"
-echo "Depois de relay login e relay pair:"
-echo "  relay mkdir \"$folder\""
-echo "  systemctl --user enable --now relay-pull"
+echo "Depois de relay login e relay pair: $command mkdir \"$folder\""
+echo "Comandos para atalhos de teclado:"
+echo "  $command pull \"$folder\" --out \"$output\" --notify"
+echo "  $command copy \"$folder\" --notify"
+echo "  $command link \"$folder\" --notify"

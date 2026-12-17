@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -326,6 +326,33 @@ describe('relay CLI', () => {
       await closed;
     }
     assert.deepEqual((await readdir(join(work, 'chegou'))).sort(), ['a.txt', 'b.txt']);
+  });
+
+  it('recreates folders and only sends what is missing', async () => {
+    await mkdir(join(work, 'Kpop', 'Twice', 'Momo'), { recursive: true });
+    await mkdir(join(work, 'Kpop', 'Blackpink', 'Rosé'), { recursive: true });
+    await writeFile(join(work, 'Kpop', 'Twice', 'grupo.jpg'), 'grupo');
+    await writeFile(join(work, 'Kpop', 'Twice', 'Momo', 'a.jpg'), 'momo');
+    await writeFile(join(work, 'Kpop', 'Blackpink', 'Rosé', 'a.jpg'), 'rosé');
+    await writeFile(join(work, 'Kpop', '.oculto'), 'x');
+
+    const first = await relay(['send', '-k', 'Kpop', '--json']);
+    assert.equal(first.code, 0, first.stderr);
+    assert.deepEqual(JSON.parse(first.stdout), { sent: 3, skipped: 0, failed: [] });
+    const folders = JSON.parse((await relay(['folders', '--json'])).stdout) as Array<{ path: string; files: number }>;
+    assert.deepEqual(
+      folders.map((folder) => [folder.path, folder.files]).sort(),
+      [['Kpop', 0], ['Kpop/Blackpink', 0], ['Kpop/Blackpink/Rosé', 1], ['Kpop/Twice', 1], ['Kpop/Twice/Momo', 1]],
+    );
+
+    await writeFile(join(work, 'Kpop', 'Twice', 'Momo', 'b.jpg'), 'nova');
+    const second = await relay(['send', '-k', 'Kpop', '--json']);
+    assert.deepEqual(JSON.parse(second.stdout), { sent: 1, skipped: 3, failed: [] });
+    assert.equal(channels.length, 5);
+
+    const loose = await relay(['send', '-k', 'Kpop/Twice/grupo.jpg']);
+    assert.equal(loose.code, 1);
+    assert.match(loose.stderr, /não é uma pasta/);
   });
 
   it('refuses folders without -r', async () => {
