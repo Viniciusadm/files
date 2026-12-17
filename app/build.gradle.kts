@@ -36,8 +36,8 @@ android {
         applicationId = "com.archieapps.relay"
         minSdk = 25
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 7
+        versionName = "1.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

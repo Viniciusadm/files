@@ -1,5 +1,6 @@
 package com.archieapps.relay.ui.screens
 
+import com.archieapps.relay.ui.components.ScreenHeader
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -125,7 +126,7 @@ fun FilesExplorerScreen(
                 SharedSearchBar(
                     query = state.query,
                     onQueryChange = onQueryChange,
-                    placeholder = if (isRoot) "Buscar pasta..." else "Buscar nesta pasta..."
+                    placeholder = if (isRoot) "Buscar pasta" else "Buscar nesta pasta"
                 )
             }
             Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
@@ -297,40 +298,8 @@ private fun SelectionActionBar(
 
 @Composable
 private fun ExplorerHeader(folder: Channel?, onOpenSettings: () -> Unit, onBack: (() -> Unit)?) {
-    val colors = FlesTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.background)
-            .border(BorderStroke(0.5.dp, colors.border))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (onBack != null) {
-            IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
-            Spacer(Modifier.width(4.dp))
-        }
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Filled.FolderOpen, null, tint = colors.mutedForeground)
-            Text("Arquivos", modifier = Modifier.padding(start = 6.dp), color = colors.mutedForeground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            if (folder != null) {
-                Icon(Icons.Filled.ChevronRight, null, tint = colors.mutedForeground, modifier = Modifier.padding(start = 4.dp))
-                FolderAvatar(folder.name, folder.color, size = 28.dp, icon = folderIcon(folder.icon))
-                Text(
-                    folder.name,
-                    modifier = Modifier.padding(start = 6.dp),
-                    color = colors.foreground,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, contentDescription = "Configurações")
+    ScreenHeader(folder?.name ?: "Arquivos", onBack = onBack) {
+        IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, iconSize = 24.dp, contentDescription = "Configurações")
     }
 }
 

@@ -1,5 +1,8 @@
 package com.archieapps.relay.ui.components
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -68,6 +71,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -140,7 +144,6 @@ private fun Modifier.topHairline(color: Color): Modifier = drawBehind {
 fun ChatHeader(
     channel: Channel,
     itemCount: Int,
-    onMenuClick: () -> Unit,
     onBack: (() -> Unit)? = null,
     onCreateSubfolderClick: () -> Unit = {},
     onRenameClick: () -> Unit = {},
@@ -164,7 +167,6 @@ fun ChatHeader(
             Text(channel.name, color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("$itemCount ${if (itemCount == 1) "item" else "itens"}", color = colors.mutedForeground, fontSize = 12.sp, maxLines = 1)
         }
-        IconButtonBox(Icons.Filled.Settings, onClick = onMenuClick, contentDescription = "Configurações")
         Box {
             IconButtonBox(Icons.Filled.MoreVert, onClick = { menuOpen = true }, contentDescription = "Mais opções")
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -185,7 +187,7 @@ fun ChatHeader(
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Excluir conversa", color = colors.destructive) },
+                    text = { Text("Excluir pasta", color = colors.destructive) },
                     leadingIcon = { Icon(Icons.Filled.Delete, null, tint = colors.destructive) },
                     onClick = {
                         menuOpen = false
@@ -198,8 +200,8 @@ fun ChatHeader(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Excluir conversa") },
-            text = { Text("Essa ação remove a pasta e todas as mensagens contidas.") },
+            title = { Text("Excluir pasta?") },
+            text = { Text("A pasta e tudo o que está nela serão removidos. Esta ação não pode ser desfeita.") },
             confirmButton = { AppButton("Excluir", variant = AppButtonVariant.Destructive, onClick = { confirmDelete = false; onDeleteClick() }) },
             dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = { confirmDelete = false }) }
         )
@@ -241,8 +243,8 @@ fun MessageList(
 
     if (messages.isEmpty()) {
         EmptyState(
-            title = "Nenhuma mensagem ainda",
-            description = "Envie textos para começar a conversa nesta pasta.",
+            title = "Pasta vazia",
+            description = "Escreva uma nota, crie uma lista ou anexe arquivos pelo campo abaixo.",
             icon = Icons.Filled.Inbox,
             modifier = modifier.fillMaxSize().background(colors.chatBg)
         )
@@ -348,7 +350,7 @@ fun MessageBubble(
                             Text(message.content, color = colors.bubbleOwnForeground, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(horizontal = 4.dp))
                         }
                         if (message.attachments.isEmpty() && message.type != MessageType.Text && message.content.isBlank()) {
-                            Text("[anexo indisponível]", color = colors.bubbleOwnForeground.withAlpha(0.6f), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                            Text("Anexo indisponível", color = colors.bubbleOwnForeground.withAlpha(0.6f), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
                         }
                     }
                     message.lastError?.takeIf { it.isNotBlank() }?.let { error ->
@@ -368,22 +370,19 @@ fun MessageBubble(
             MessageMenu(
                 open = menuOpen,
                 isFavorite = message.isFavorite,
-                hasAttachments = message.attachments.isNotEmpty(),
                 onDismiss = { menuOpen = false },
                 onFavorite = { onToggleFavorite(message.id) },
                 onDelete = { confirmDelete = true },
                 onMove = { moveOpen = true },
-                onDownloadAll = {
-                    message.attachments.forEach { onDownload(it) }
-                }
+                exports = message.attachments.map { it.toExport(onDownload) }
             )
         }
     }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Excluir mensagem") },
-            text = { Text("Essa ação remove a mensagem e os anexos relacionados.") },
+            title = { Text("Excluir mensagem?") },
+            text = { Text("A mensagem e os anexos dela serão removidos.") },
             confirmButton = { AppButton("Excluir", variant = AppButtonVariant.Destructive, onClick = { confirmDelete = false; onDelete(message.id) }) },
             dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = { confirmDelete = false }) }
         )
@@ -404,16 +403,16 @@ fun MessageBubble(
 private fun MessageMenu(
     open: Boolean,
     isFavorite: Boolean,
-    hasAttachments: Boolean,
     onDismiss: () -> Unit,
     onFavorite: () -> Unit,
     onDelete: () -> Unit,
     onMove: () -> Unit,
-    onDownloadAll: suspend () -> Unit
+    exports: List<ExportFile>
 ) {
     val colors = FlesTheme.colors
-    val scope = rememberCoroutineScope()
-    var downloading by remember { mutableStateOf(false) }
+    val exporter = rememberFileExporter()
+    var saving by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     if (!open) return
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
@@ -441,18 +440,31 @@ private fun MessageMenu(
                         onFavorite()
                     }
                 )
-                if (hasAttachments) {
+                if (exports.isNotEmpty()) {
                     MenuSeparator()
                     MessageMenuRow(
                         icon = Icons.Filled.Download,
-                        label = "Baixar arquivos",
-                        busy = downloading,
+                        label = "Salvar no celular",
+                        busy = saving,
                         onClick = {
-                            if (downloading) return@MessageMenuRow
-                            downloading = true
-                            scope.launch {
-                                runCatching { onDownloadAll() }
-                                downloading = false
+                            if (saving || sharing) return@MessageMenuRow
+                            saving = true
+                            exporter.save(exports) {
+                                saving = false
+                                onDismiss()
+                            }
+                        }
+                    )
+                    MenuSeparator()
+                    MessageMenuRow(
+                        icon = Icons.Filled.Share,
+                        label = "Compartilhar",
+                        busy = sharing,
+                        onClick = {
+                            if (saving || sharing) return@MessageMenuRow
+                            sharing = true
+                            exporter.share(exports) {
+                                sharing = false
                                 onDismiss()
                             }
                         }
@@ -461,7 +473,7 @@ private fun MessageMenu(
                 MenuSeparator()
                 MessageMenuRow(
                     icon = Icons.Filled.FolderOpen,
-                    label = "Mover para...",
+                    label = "Mover para",
                     onClick = {
                         onDismiss()
                         onMove()
@@ -588,12 +600,7 @@ fun AttachmentGrid(
                     ?: error("Attachment not found for ${fileItem.id}")
                 onDownload(attachment)
             },
-            onClose = { viewerIndex = null },
-            onDownloadCurrent = { fileItem ->
-                val attachment = byId[fileItem.id] ?: return@MediaPagerOverlay
-                runCatching { onDownload(attachment) }
-                    .onSuccess { openFile(context, it, attachment.mimeType) }
-            }
+            onClose = { viewerIndex = null }
         )
     }
 }
@@ -906,7 +913,6 @@ private fun ImageThumb(
         cacheKey = attachment.id,
         ensureLocal = if (attachment.uploadStatus == UploadStatus.Uploaded) ({ onEnsureLocal(attachment) }) else null,
     )
-    val compressed = attachment.compressed
     val ready = attachment.uploadStatus == UploadStatus.Uploaded
     Box(
         modifier = Modifier
@@ -923,11 +929,6 @@ private fun ImageThumb(
         } else {
             Text("Toque para abrir", color = colors.mutedForeground, fontSize = 11.sp)
         }
-        AttachmentBadge(
-            label = if (compressed) "Comprimida" else "Original",
-            background = if (compressed) colors.primary.withAlpha(0.85f) else Color.Black.withAlpha(0.55f),
-            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-        )
         if (attachment.uploadStatus != UploadStatus.Uploaded) {
             UploadProgressPanel(
                 attachment = attachment,
@@ -968,7 +969,7 @@ private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> 
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(attachment.fileName, color = colors.bubbleOwnForeground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(formatBytes(attachment.size) + if (attachment.compressed) " · Comprimida" else "", color = colors.bubbleOwnForeground.withAlpha(0.65f), fontSize = 11.sp)
+            Text(formatBytes(attachment.size), color = colors.bubbleOwnForeground.withAlpha(0.65f), fontSize = 11.sp)
             if (attachment.uploadStatus != UploadStatus.Uploaded) {
                 UploadProgressPanel(attachment, onRetryUpload, onCancelUpload)
             }
@@ -1170,8 +1171,8 @@ private fun ListItemRow(
             modifier = Modifier
                 .size(18.dp)
                 .clip(RoundedCornerShape(FlesTheme.radius.sm))
-                .background(if (item.checked) colors.primary else Color.Transparent)
-                .border(BorderStroke(1.5.dp, if (item.checked) colors.primary else colors.bubbleOwnForeground.withAlpha(0.3f)), RoundedCornerShape(FlesTheme.radius.sm))
+                .background(if (item.checked) colors.primaryFill else Color.Transparent)
+                .border(BorderStroke(1.5.dp, if (item.checked) colors.primaryFill else colors.bubbleOwnForeground.withAlpha(0.3f)), RoundedCornerShape(FlesTheme.radius.sm))
                 .clickable(onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
@@ -1247,6 +1248,7 @@ private fun ListTextInput(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Composer(
     folderId: String,
@@ -1283,7 +1285,7 @@ fun Composer(
     if (!keyConfigured) {
         Column(modifier = modifier.fillMaxWidth().background(colors.background).topHairline(colors.border).padding(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth().background(colors.favorite.withAlpha(0.15f), RoundedCornerShape(FlesTheme.radius.lg)).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Configure sua chave E2EE para enviar mensagens.", modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 13.sp)
+                Text("Configure sua chave de criptografia para enviar.", modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 13.sp)
                 AppButton("Configurar", onClick = onConfigureKey)
             }
         }
@@ -1302,53 +1304,46 @@ fun Composer(
         }
         Surface(modifier = Modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(FlesTheme.radius.x2l)), shape = RoundedCornerShape(FlesTheme.radius.x2l), color = colors.card, border = BorderStroke(0.5.dp, colors.border)) {
             Row(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButtonBox(Icons.Filled.AttachFile, onClick = { pickerOpen = true }, tint = colors.mutedForeground, size = 36.dp, contentDescription = "Anexar arquivo")
-                IconButtonBox(Icons.AutoMirrored.Filled.ListAlt, onClick = { listOpen = true }, tint = colors.mutedForeground, size = 36.dp, contentDescription = "Criar lista")
+                IconButtonBox(Icons.Filled.Add, onClick = { pickerOpen = true }, tint = colors.mutedForeground, size = 36.dp, iconSize = 24.dp, contentDescription = "Anexar ou criar lista")
                 MessageComposerInput(value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f))
                 val canSend = (text.trim().isNotBlank() || pending.isNotEmpty()) && !sending
-                Box(modifier = Modifier.size(36.dp).background(colors.primary.withAlpha(if (canSend) 1f else 0.5f), RoundedCornerShape(FlesTheme.radius.full)).clickable(enabled = canSend) {
+                Box(modifier = Modifier.size(36.dp).background(if (canSend || sending) colors.primaryFill else colors.muted, RoundedCornerShape(FlesTheme.radius.full)).clickable(enabled = canSend) {
                     onSend(text, pending.toList())
                     text = ""
                     pending.clear()
                 }, contentAlignment = Alignment.Center) {
                     if (sending) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.primaryForeground)
-                    else Icon(Icons.AutoMirrored.Filled.Send, null, modifier = Modifier.size(18.dp), tint = colors.primaryForeground)
+                    else Icon(Icons.AutoMirrored.Filled.Send, "Enviar", modifier = Modifier.size(18.dp), tint = if (canSend) colors.primaryForeground else colors.mutedForeground)
                 }
             }
         }
         attachmentError?.let {
             Text(it, modifier = Modifier.padding(horizontal = 8.dp), color = colors.destructive, fontSize = 12.sp, lineHeight = 16.sp)
         }
-        Text("Toque no clipe para anexar", modifier = Modifier.padding(horizontal = 8.dp), color = colors.mutedForeground, fontSize = 11.sp, textAlign = TextAlign.Start)
     }
     if (pickerOpen) {
-        AlertDialog(
-            onDismissRequest = { pickerOpen = false },
-            title = { Text("Anexar") },
-            text = {
-                Column {
-                    DropdownLikeRow("Galeria", Icons.Filled.PhotoLibrary) {
-                        pickerOpen = false
-                        runCatching {
-                            images.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-                        }.onFailure {
-                            android.util.Log.e("Composer", "Falha ao abrir galeria", it)
-                            attachmentError = "Não foi possível abrir a galeria: ${it.message}"
-                        }
-                    }
-                    DropdownLikeRow("Arquivos", Icons.Filled.AttachFile) {
-                        pickerOpen = false
-                        runCatching { docs.launch(arrayOf("*/*")) }
-                            .onFailure {
-                                android.util.Log.e("Composer", "Falha ao abrir arquivos", it)
-                                attachmentError = "Não foi possível abrir arquivos: ${it.message}"
-                            }
-                    }
+        ModalBottomSheet(onDismissRequest = { pickerOpen = false }, containerColor = colors.card) {
+            Row(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AttachOption("Fotos e vídeos", Icons.Filled.PhotoLibrary, Modifier.weight(1f)) {
+                    pickerOpen = false
+                    runCatching {
+                        images.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                    }.onFailure { attachmentError = "Não foi possível abrir a galeria: ${it.message}" }
                 }
-            },
-            confirmButton = {},
-            dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = { pickerOpen = false }) }
-        )
+                AttachOption("Arquivos", Icons.Filled.AttachFile, Modifier.weight(1f)) {
+                    pickerOpen = false
+                    runCatching { docs.launch(arrayOf("*/*")) }
+                        .onFailure { attachmentError = "Não foi possível abrir arquivos: ${it.message}" }
+                }
+                AttachOption("Lista", Icons.AutoMirrored.Filled.ListAlt, Modifier.weight(1f)) {
+                    pickerOpen = false
+                    listOpen = true
+                }
+            }
+        }
     }
     if (listOpen) CreateListDialog(onClose = { listOpen = false }, onCreate = onCreateList)
 }
@@ -1368,7 +1363,7 @@ private fun MessageComposerInput(value: String, onValueChange: (String) -> Unit,
         decorationBox = { inner ->
             Box {
                 if (value.isEmpty()) {
-                    Text("Escreva uma mensagem...", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text("Escreva uma nota", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp)
                 }
                 inner()
             }
@@ -1385,9 +1380,9 @@ private fun PendingAttachmentRow(item: PendingAttachment, onRemove: () -> Unit) 
             Spacer(Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(item.fileName, color = colors.foreground, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(formatBytes(item.size) + if (item.isImage && item.compress) " · Comprimida" else "", color = colors.mutedForeground, fontSize = 11.sp)
+                Text(formatBytes(item.size), color = colors.mutedForeground, fontSize = 11.sp)
             }
-            IconButtonBox(Icons.Filled.Close, onClick = onRemove, tint = colors.destructive, contentDescription = "Remover")
+            IconButtonBox(Icons.Filled.Close, onClick = onRemove, tint = colors.destructive, contentDescription = "Remover anexo")
         }
     }
 }
@@ -1494,7 +1489,7 @@ private fun CreateListDialog(onClose: () -> Unit, onCreate: (String, List<String
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(FlesTheme.radius.md))
-                            .background(colors.primary)
+                            .background(colors.primaryFill)
                             .clickable {
                                 val filled = items.map { it.trim() }.filter { it.isNotBlank() }
                                 if (filled.isEmpty()) {
@@ -1520,7 +1515,7 @@ private fun CreateListDialog(onClose: () -> Unit, onCreate: (String, List<String
 fun MoveMessageDialog(channels: List<Channel>, onClose: () -> Unit, onMove: (String) -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Mover para...") },
+        title = { Text("Mover para") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (channels.isEmpty()) Text("Nenhuma outra pasta disponível.")
@@ -1533,11 +1528,23 @@ fun MoveMessageDialog(channels: List<Channel>, onClose: () -> Unit, onMove: (Str
 }
 
 @Composable
-private fun DropdownLikeRow(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = FlesTheme.colors.primary)
-        Spacer(Modifier.width(12.dp))
-        Text(label, color = FlesTheme.colors.foreground)
+private fun AttachOption(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = FlesTheme.colors
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(FlesTheme.radius.xl))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(FlesTheme.radius.full)).background(colors.primary.withAlpha(0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, modifier = Modifier.size(26.dp), tint = colors.primary)
+        }
+        Text(label, color = colors.foreground, fontSize = 13.sp, maxLines = 1)
     }
 }
 

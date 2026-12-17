@@ -64,6 +64,7 @@ class ShareTargetActivity : ComponentActivity() {
                     authChecked = !token.isNullOrBlank()
                     if (authChecked == true) {
                         viewModel.setPayload(payload)
+                        if (savedInstanceState == null && isComputerTarget(intent)) sendToComputer()
                     }
                 }
                 when (authChecked) {
@@ -82,6 +83,7 @@ class ShareTargetActivity : ComponentActivity() {
                         ShareTargetScreen(
                             state = state,
                             onQueryChange = viewModel::onQueryChange,
+                            onSendToComputer = ::sendToComputer,
                             onSend = { channelId ->
                                 viewModel.sendTo(channelId) { finish() }
                             },
@@ -98,6 +100,16 @@ class ShareTargetActivity : ComponentActivity() {
         setIntent(intent)
         val payload = parsePayload(intent) ?: return
         viewModel.setPayload(payload)
+        if (isComputerTarget(intent)) sendToComputer()
+    }
+
+    private fun isComputerTarget(source: Intent?): Boolean = source?.component?.className?.endsWith(".SendToComputerActivity") == true
+
+    private fun sendToComputer() {
+        viewModel.sendToComputer {
+            Toast.makeText(applicationContext, "Enviando para o PC", Toast.LENGTH_SHORT).show()
+            finish()
+        }
     }
 
     private fun parsePayload(source: Intent?): SharePayload? {

@@ -6,6 +6,7 @@ import com.archieapps.relay.data.local.db.ListItemDao
 import com.archieapps.relay.data.local.db.ListItemEntity
 import com.archieapps.relay.data.local.db.LocalSyncStatus
 import com.archieapps.relay.data.local.db.LocalUploadStatus
+import com.archieapps.relay.sync.Arrival
 import com.archieapps.relay.data.local.db.MessageDao
 import com.archieapps.relay.data.local.db.MessageEntity
 import com.archieapps.relay.data.local.db.MessageEntityWithChildren
@@ -52,6 +53,12 @@ import java.util.UUID
 import kotlin.math.min
 
 @OptIn(ExperimentalCoroutinesApi::class)
+private const val GCM_OVERHEAD_BYTES = 12L + 16L
+
+fun plainSize(encryptedSize: Long): Long = (encryptedSize - GCM_OVERHEAD_BYTES).coerceAtLeast(0L)
+
+data class RemoteSync(val syncedAt: String?, val arrivals: List<Arrival>)
+
 class MessagesRepository(
     private val apiService: ApiService,
     private val cryptoRepository: CryptoRepository,
@@ -67,8 +74,8 @@ class MessagesRepository(
 ) {
     private companion object {
         const val UPLOAD_CHUNK_SIZE = 2 * 1024 * 1024
-        private const val GCM_OVERHEAD_BYTES = 12L + 16L
         const val ATTACHMENT_BATCH_SIZE = 20
+        private const val ARRIVAL_MAX_AGE_MS = 24L * 60 * 60 * 1000
         // Estados em que a sessão de upload do servidor não aceita mais chunks:
         // não dá para retomar, é preciso recriar a sessão do zero.
         val TERMINAL_UPLOAD_STATUSES = setOf("failed", "cancelled", "expired")
@@ -600,11 +607,11 @@ class MessagesRepository(
             val file = File(it.removePrefix("file://"))
             if (file.exists()) {
                 return if (secure) {
-                    val storedBytes = file.readBytes()
-                    val bytes = runCatching { decryptFileBytes(entity.messageLocalId, storedBytes) }.getOrElse {
-                        if (storedBytes.looksLikePlainFile(attachment)) storedBytes else throw it
+                    val previewFile = attachmentIo.cacheFile(attachment.fileName)
+                    runCatching { decryptFileStream(entity.messageLocalId, file, previewFile) }.getOrElse {
+                        if (!file.looksLikePlainFile(attachment)) throw it
+                        file.copyTo(previewFile, overwrite = true)
                     }
-                    val previewFile = attachmentIo.writeCacheFile(attachment.fileName, bytes)
                     if (entity.previewLocalPath != previewFile.absolutePath) {
                         attachmentDao.update(entity.copy(previewLocalPath = previewFile.absolutePath, updatedAt = nowMs()))
                     }
@@ -715,7 +722,8 @@ class MessagesRepository(
      * (deletedAt) para removermos localmente. Retorna o `syncedAt` do servidor a ser
      * guardado como próximo cursor incremental, ou null se nada pôde ser sincronizado.
      */
-    suspend fun syncAllFromRemote(since: String?): String? {
+    suspend fun syncAllFromRemote(since: String?): RemoteSync {
+        val arrivals = mutableListOf<Arrival>()
         var cursor: String? = null
         var syncedAt: String? = null
         var refreshedChannels = false
@@ -736,11 +744,23 @@ class MessagesRepository(
                     refreshedChannels = true
                     folderLocalId = remote.folderId?.let { channelsRepository.getLocalId(it) }
                 }
-                if (folderLocalId != null) upsertFromRemote(remote, folderLocalId)
+                if (folderLocalId != null) {
+                    val isNew = since != null && remote.id != null && messageDao.byRemoteId(remote.id) == null
+                    upsertFromRemote(remote, folderLocalId)
+                    if (isNew) arrivalOf(remote, folderLocalId)?.let { arrivals.add(it) }
+                }
             }
             cursor = page.nextCursor
         } while (cursor != null)
-        return syncedAt
+        return RemoteSync(syncedAt, arrivals)
+    }
+
+    private suspend fun arrivalOf(remote: RemoteMessage, folderLocalId: String): Arrival? {
+        if (remote.folderIsSecure == true) return null
+        if (parseRemoteDate(remote.createdAt) < nowMs() - ARRIVAL_MAX_AGE_MS) return null
+        val folder = channelsRepository.getChannel(folderLocalId)?.takeIf { !it.isSecure } ?: return null
+        val files = remote.attachments.orEmpty().map { cryptoRepository.tryDecryptString(it.fileName) }
+        return Arrival(folderLocalId, folder.name, files, cryptoRepository.tryDecryptString(remote.content))
     }
 
     suspend fun pushMessageCreate(localId: String) {
@@ -982,7 +1002,7 @@ class MessagesRepository(
                 messageLocalId = messageLocalId,
                 fileName = encryptForLocal(attachment.fileName, secure),
                 mimeType = attachment.mimeType,
-                size = file.length().takeIf { it > 0L } ?: attachment.size,
+                size = file.length().let { if (secure) plainSize(it) else it }.takeIf { it > 0L } ?: attachment.size,
                 fileKind = attachment.kind.toRemoteKind(),
                 extension = attachment.extension,
                 compressed = attachment.compress && attachment.isImage,
@@ -1040,7 +1060,7 @@ class MessagesRepository(
                     messageLocalId = messageLocalId,
                     fileName = localString(remote.fileName, secure),
                     mimeType = remote.mimeType ?: "application/octet-stream",
-                    size = remote.size.asLong(),
+                    size = plainSize(remote.size.asLong()),
                     fileKind = remote.fileKind,
                     extension = remote.extension,
                     compressed = remote.compressed.asBoolean(),
@@ -1049,7 +1069,7 @@ class MessagesRepository(
                     previewLocalPath = null,
                     previewUrl = remote.previewUrl,
                     uploadStatus = LocalUploadStatus.Uploaded,
-                    uploadedBytes = remote.size.asLong(),
+                    uploadedBytes = plainSize(remote.size.asLong()),
                     syncStatus = LocalSyncStatus.Synced,
                     lastError = null,
                     createdAt = parseRemoteDate(remote.createdAt),
@@ -1058,7 +1078,7 @@ class MessagesRepository(
                 )
             )
         } else if (existing.syncStatus == LocalSyncStatus.Synced) {
-            attachmentDao.update(existing.copy(fileName = localString(remote.fileName, secure), mimeType = remote.mimeType ?: existing.mimeType, size = remote.size.asLong(), fileKind = remote.fileKind ?: existing.fileKind, extension = remote.extension ?: existing.extension, compressed = remote.compressed.asBoolean(), remoteUrl = remote.url, previewUrl = remote.previewUrl ?: existing.previewUrl, uploadStatus = LocalUploadStatus.Uploaded, uploadedBytes = remote.size.asLong(), updatedAt = now, lastError = null))
+            attachmentDao.update(existing.copy(fileName = localString(remote.fileName, secure), mimeType = remote.mimeType ?: existing.mimeType, size = plainSize(remote.size.asLong()), fileKind = remote.fileKind ?: existing.fileKind, extension = remote.extension ?: existing.extension, compressed = remote.compressed.asBoolean(), remoteUrl = remote.url, previewUrl = remote.previewUrl ?: existing.previewUrl, uploadStatus = LocalUploadStatus.Uploaded, uploadedBytes = plainSize(remote.size.asLong()), updatedAt = now, lastError = null))
         }
     }
 
@@ -1108,17 +1128,6 @@ class MessagesRepository(
         }
     }
 
-    private suspend fun decryptFileBytes(messageLocalId: String, bytes: ByteArray): ByteArray {
-        val message = messageDao.byLocalId(messageLocalId) ?: return cryptoRepository.decryptBytesFromFile(bytes)
-        val secure = channelsRepository.isSecure(message.folderLocalId)
-        return if (secure) {
-            val key = secureFoldersRepository.secureKey() ?: throw IllegalStateException("Pastas seguras bloqueadas.")
-            cryptoRepository.decryptBytesFromFileWithKey(bytes, key)
-        } else {
-            cryptoRepository.decryptBytesFromFile(bytes)
-        }
-    }
-
     private suspend fun MessageEntity.toSecureUi(): Message {
         return copy(content = secureFoldersRepository.tryDecryptString(content)).toUi(
             listItemDao.byMessage(localId).map { it.copy(text = secureFoldersRepository.tryDecryptString(it.text)).toUi() },
@@ -1144,7 +1153,12 @@ class MessagesRepository(
     private fun normalizeDownloadUrl(url: String): String = url.removePrefix("/api/").removePrefix("api/")
 }
 
-private fun ByteArray.looksLikePlainFile(attachment: Attachment): Boolean {
+private fun File.looksLikePlainFile(attachment: Attachment): Boolean {
+    val header = inputStream().use { input -> ByteArray(12).let { it.copyOf(input.read(it).coerceAtLeast(0)) } }
+    return header.looksLikePlainHeader(attachment)
+}
+
+private fun ByteArray.looksLikePlainHeader(attachment: Attachment): Boolean {
     val ext = attachment.extension.lowercase()
     return when {
         startsWithBytes(0x89, 0x50, 0x4E, 0x47) -> true

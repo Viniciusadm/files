@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -61,8 +62,7 @@ fun MediaPagerOverlay(
     files: List<FileItem>,
     initialIndex: Int,
     onEnsureLocalFile: suspend (FileItem) -> File,
-    onClose: () -> Unit,
-    onDownloadCurrent: (suspend (FileItem) -> Unit)? = null
+    onClose: () -> Unit
 ) {
     if (files.isEmpty()) {
         LaunchedEffect(Unit) { onClose() }
@@ -84,8 +84,8 @@ fun MediaPagerOverlay(
         }
     }
 
-    val scope = rememberCoroutineScope()
-    var downloading by remember { mutableStateOf(false) }
+    val exporter = rememberFileExporter()
+    var exporting by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onClose,
@@ -147,26 +147,30 @@ fun MediaPagerOverlay(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )
-                    if (onDownloadCurrent != null && currentFile != null) {
+                    if (currentFile != null) {
+                        val exports = listOf(currentFile.toExport(onEnsureLocalFile))
                         Spacer(Modifier.width(8.dp))
                         PlayerControlButton(
                             onClick = {
-                                if (downloading) return@PlayerControlButton
-                                downloading = true
-                                scope.launch {
-                                    runCatching { onDownloadCurrent(currentFile) }
-                                    downloading = false
-                                }
+                                if (exporting) return@PlayerControlButton
+                                exporting = true
+                                exporter.share(exports) { exporting = false }
                             }
                         ) {
-                            if (downloading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = Color.White
-                                )
+                            Icon(Icons.Filled.Share, "Compartilhar", tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        PlayerControlButton(
+                            onClick = {
+                                if (exporting) return@PlayerControlButton
+                                exporting = true
+                                exporter.save(exports) { exporting = false }
+                            }
+                        ) {
+                            if (exporting) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                             } else {
-                                Icon(Icons.Filled.Download, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Filled.Download, "Salvar na galeria", tint = Color.White, modifier = Modifier.size(20.dp))
                             }
                         }
                     }

@@ -203,8 +203,8 @@ fun FolderListItem(
                 else it.clickable(onClick = onClick)
             }
             .fillMaxWidth()
-            .height(56.dp)
-            .padding(start = (depth * 12).dp),
+            .height(64.dp)
+            .padding(start = (depth * 16).dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (depth > 0) {
@@ -216,53 +216,24 @@ fun FolderListItem(
             )
             Spacer(Modifier.width(8.dp))
         }
-        if (hasChildren && onToggleExpand != null) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleExpand),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.ChevronRight,
-                    contentDescription = if (expanded) "Colapsar" else "Expandir",
-                    tint = colors.mutedForeground,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .rotate(chevronRotation)
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-        } else {
-            Spacer(Modifier.width(32.dp))
-        }
-        FolderAvatar(channel.name, channel.color, size = 40.dp, icon = folderIcon(channel.icon))
+        Spacer(Modifier.width(12.dp))
+        FolderAvatar(channel.name, channel.color, size = 44.dp, icon = folderIcon(channel.icon))
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     channel.name,
                     color = colors.sidebarForeground,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (hasChildren && childCount > 0) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "($childCount)",
-                        color = colors.mutedForeground,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
-                    )
-                }
             }
             Text(
-                channel.lastMessage,
+                channel.lastMessage.ifBlank { "Vazia" },
                 color = colors.mutedForeground,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
@@ -270,7 +241,25 @@ fun FolderListItem(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(Modifier.width(8.dp))
+        if (hasChildren && onToggleExpand != null) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(FlesTheme.radius.full))
+                    .clickable(onClick = onToggleExpand)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("$childCount", color = colors.mutedForeground, fontSize = 13.sp)
+                Icon(
+                    Icons.Filled.ChevronRight,
+                    contentDescription = if (expanded) "Recolher subpastas" else "Mostrar subpastas",
+                    tint = colors.mutedForeground,
+                    modifier = Modifier.size(20.dp).rotate(chevronRotation)
+                )
+            }
+        } else {
+            Spacer(Modifier.width(8.dp))
+        }
     }
         if (hasContextMenu) {
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -340,8 +329,8 @@ fun ConfirmDeleteChannelDialog(
 ) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Excluir conversa") },
-        text = { Text("Essa ação remove a pasta e todas as mensagens contidas.") },
+        title = { Text("Excluir pasta?") },
+        text = { Text("A pasta e tudo o que está nela serão removidos. Esta ação não pode ser desfeita.") },
         confirmButton = { AppButton("Excluir", variant = AppButtonVariant.Destructive, onClick = onConfirm) },
         dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = onClose) }
     )

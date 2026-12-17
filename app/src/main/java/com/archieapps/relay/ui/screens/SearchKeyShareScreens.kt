@@ -90,15 +90,15 @@ fun SearchScreen(
         ) {
             IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
             Spacer(Modifier.width(8.dp))
-            AppInput(state.query, onQueryChange, "Buscar mensagens...", leadingIcon = Icons.Filled.Search, modifier = Modifier.weight(1f))
+            AppInput(state.query, onQueryChange, "Buscar nas mensagens", leadingIcon = Icons.Filled.Search, modifier = Modifier.weight(1f))
         }
         when {
             state.loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = colors.primary)
             }
             state.error != null -> EmptyState("Erro ao buscar", state.error, modifier = Modifier.fillMaxSize(), icon = Icons.Filled.ErrorOutline)
-            state.query.trim().length < 2 -> EmptyState("Digite ao menos 2 caracteres", "As mensagens que contêm o termo aparecerão aqui.", modifier = Modifier.fillMaxSize(), icon = Icons.Filled.Search)
-            state.results.isEmpty() -> EmptyState("Nada encontrado", "Nenhum resultado para \"${state.query.trim()}\".", modifier = Modifier.fillMaxSize(), icon = Icons.Filled.Search)
+            state.query.trim().length < 2 -> EmptyState("Buscar nas mensagens", "Digite ao menos 2 letras para procurar em todas as pastas.", modifier = Modifier.fillMaxSize(), icon = Icons.Filled.Search)
+            state.results.isEmpty() -> EmptyState("Nada encontrado", "Nenhuma mensagem com “${state.query.trim()}”.", modifier = Modifier.fillMaxSize(), icon = Icons.Filled.Search)
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(state.results, key = { it.message.id }) { result ->
                     Row(
@@ -155,8 +155,8 @@ fun KeyScreen(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Chave E2EE", color = colors.cardForeground, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Cole uma chave AES-256 em base64 (32 bytes). Ela fica apenas neste dispositivo.", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp)
+                            Text("Chave de criptografia", color = colors.cardForeground, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Sem ela, nada pode ser enviado nem lido.", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp)
                         }
                     }
                     Surface(
@@ -168,9 +168,9 @@ fun KeyScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(if (state.configured) Icons.Filled.Check else Icons.Filled.Close, null, modifier = Modifier.size(16.dp), tint = if (state.configured) Color(0xFF16A34A) else colors.destructive)
                                 Spacer(Modifier.width(8.dp))
-                                Text(if (state.configured) "Chave configurada" else "Nenhuma chave configurada", color = if (state.configured) Color(0xFF16A34A) else colors.destructive, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (state.configured) "Chave configurada" else "Nenhuma chave neste aparelho", color = if (state.configured) Color(0xFF16A34A) else colors.destructive, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            Text(if (state.configured) "SHA-256: ${state.fingerprint.orEmpty()}" else "Sem chave, mensagens e arquivos não podem ser enviados nem lidos.", color = colors.mutedForeground, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                            Text(if (state.configured) "Impressão digital ${state.fingerprint.orEmpty()}" else "Cole a chave do outro aparelho ou gere uma nova.", color = colors.mutedForeground, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                         }
                     }
                     if (state.error != null) {
@@ -178,11 +178,11 @@ fun KeyScreen(
                     }
                     if (!state.configured) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Chave (base64)", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            AppInput(state.value, onValueChange, "MGFiYz...  (32 bytes em base64)", singleLine = false, minHeight = 96.dp)
+                            Text("Chave em base64", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            AppInput(state.value, onValueChange, "Cole aqui a chave copiada do outro aparelho", singleLine = false, minHeight = 96.dp)
                         }
-                        AppButton("Salvar", onClick = onSave, modifier = Modifier.fillMaxWidth())
-                        AppButton("Gerar nova chave", onClick = onGenerate, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.Outline, leadingIcon = Icons.Filled.Refresh)
+                        AppButton("Salvar chave", onClick = onSave, modifier = Modifier.fillMaxWidth())
+                        AppButton("Gerar uma chave nova", onClick = onGenerate, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.Outline, leadingIcon = Icons.Filled.Refresh)
                     } else {
                         state.storedKey?.let { stored ->
                             AppButton(
@@ -196,14 +196,8 @@ fun KeyScreen(
                                 leadingIcon = Icons.Filled.ContentCopy
                             )
                         }
-                        Text("Para levar a chave a um computador, prefira Configurações > Conectar computador. Para remover a chave, saia pelo menu Configurações > Sair.", color = colors.mutedForeground, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text("Para levar a chave a um computador, prefira Configurações › Conectar computador. Para remover a chave deste aparelho, saia da conta.", color = colors.mutedForeground, fontSize = 12.sp, lineHeight = 16.sp)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Badge("AES-256-GCM")
-                        Badge("32 bytes")
-                        Badge("Base64")
-                    }
-                    Text("A chave nunca sai deste dispositivo. Para usar o mesmo conteúdo em outro aparelho, copie a chave e cole na mesma tela do outro lado.", color = colors.mutedForeground, fontSize = 12.sp, lineHeight = 16.sp)
                 }
             }
         }

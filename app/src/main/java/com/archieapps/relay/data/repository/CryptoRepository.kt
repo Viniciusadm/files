@@ -1,11 +1,11 @@
 package com.archieapps.relay.data.repository
 
+import com.archieapps.relay.security.FileCipher
 import android.util.Base64
 import com.archieapps.relay.data.local.KeyStorage
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Cipher
-import javax.crypto.CipherOutputStream
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import java.io.File
@@ -81,17 +81,7 @@ class CryptoRepository(private val keyStorage: KeyStorage) {
     fun encryptFileForUploadWithKey(input: File, key: ByteArray, fileNameEnvelope: String, output: File): EncryptedDiskFile {
         val iv = ByteArray(12)
         random.nextBytes(iv)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-        output.parentFile?.mkdirs()
-        input.inputStream().use { source ->
-            output.outputStream().use { raw ->
-                raw.write(iv)
-                CipherOutputStream(raw, cipher).use { encrypted ->
-                    source.copyTo(encrypted)
-                }
-            }
-        }
+        FileCipher.encrypt(input, output, key, iv)
         return EncryptedDiskFile(output, fileNameEnvelope)
     }
 
@@ -122,28 +112,7 @@ class CryptoRepository(private val keyStorage: KeyStorage) {
     }
 
     fun decryptFileToFileWithKey(input: File, output: File, key: ByteArray) {
-        if (input.length() < 13) throw IllegalArgumentException("Arquivo criptografado inválido")
-        output.parentFile?.mkdirs()
-        input.inputStream().buffered().use { source ->
-            val iv = ByteArray(12)
-            var ivRead = 0
-            while (ivRead < 12) {
-                val r = source.read(iv, ivRead, 12 - ivRead)
-                if (r < 0) throw IllegalArgumentException("Arquivo criptografado inválido")
-                ivRead += r
-            }
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-            output.outputStream().buffered().use { sink ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val n = source.read(buffer)
-                    if (n < 0) break
-                    cipher.update(buffer, 0, n)?.let { sink.write(it) }
-                }
-                cipher.doFinal()?.let { sink.write(it) }
-            }
-        }
+        FileCipher.decrypt(input, output, key)
     }
 
     suspend fun tryDecryptString(value: String?): String {

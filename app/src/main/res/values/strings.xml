@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Relay</string>
+    <string name="send_to_computer">Enviar para o PC</string>
 </resources>

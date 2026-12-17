@@ -313,7 +313,9 @@ data class SecureFolderMetaResponse(
     val keyIterations: Int? = null,
     val keyEnvelope: String? = null,
     val keyVersion: Int? = null,
-    val pinSetAt: String? = null
+    val pinSetAt: String? = null,
+    val attemptsLeft: Int? = null,
+    val lockedForSeconds: Int? = null
 )
 
 data class SecurePinSetupRequest(

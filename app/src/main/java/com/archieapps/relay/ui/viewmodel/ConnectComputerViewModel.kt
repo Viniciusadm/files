@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+const val PAIRING_CODE_LENGTH = 10
+
 data class ConnectComputerUiState(
     val code: String = "",
     val loading: Boolean = false,
@@ -34,9 +36,8 @@ class ConnectComputerViewModel(
     }
 
     fun onCodeChange(value: String) {
-        val clean = value.uppercase().filter { it.isLetterOrDigit() }.take(10)
-        val formatted = if (clean.length > 5) "${clean.substring(0, 5)}-${clean.substring(5)}" else clean
-        _state.update { it.copy(code = formatted, error = null) }
+        val clean = value.uppercase().filter { it.isLetterOrDigit() }.take(PAIRING_CODE_LENGTH)
+        _state.update { it.copy(code = clean, error = null) }
     }
 
     fun connect() {

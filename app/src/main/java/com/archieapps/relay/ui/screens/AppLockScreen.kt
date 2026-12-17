@@ -70,7 +70,7 @@ fun AppLockScreen(
             }
             Spacer(Modifier.height(24.dp))
             Text(
-                "Aplicativo bloqueado",
+                "Relay está bloqueado",
                 color = colors.foreground,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold
@@ -79,7 +79,7 @@ fun AppLockScreen(
             Text(
                 text = when (availability) {
                     BiometricAvailability.Available ->
-                        "Autentique-se para continuar"
+                        "Use sua digital, rosto ou a senha do aparelho para continuar."
                     BiometricAvailability.NoneEnrolled ->
                         "Configure biometria, PIN ou senha nas Configurações do sistema para desbloquear."
                     BiometricAvailability.NoHardware ->
@@ -97,7 +97,7 @@ fun AppLockScreen(
                     onClick = onUnlockClick,
                     shape = RoundedCornerShape(FlesTheme.radius.lg),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.primary,
+                        containerColor = colors.primaryFill,
                         contentColor = colors.primaryForeground
                     )
                 ) {

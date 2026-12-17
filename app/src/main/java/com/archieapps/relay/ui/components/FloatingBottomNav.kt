@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Icon
@@ -58,7 +58,7 @@ private data class TabSpec(
 )
 
 private val TabSpecs = listOf(
-    TabSpec(MainTab.Messages, "Conversas", Icons.Filled.ChatBubbleOutline),
+    TabSpec(MainTab.Messages, "Pastas", Icons.Filled.Folder),
     TabSpec(MainTab.Gallery, "Galeria", Icons.Filled.PhotoLibrary),
     TabSpec(MainTab.Files, "Arquivos", Icons.Filled.FolderOpen)
 )

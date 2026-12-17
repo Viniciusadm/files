@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -164,7 +166,7 @@ fun FilesToolbar(
         SharedSearchBar(
             query = query,
             onQueryChange = onQueryChange,
-            placeholder = "Buscar arquivos por nome, tipo ou pasta..."
+            placeholder = "Buscar fotos e vídeos"
         )
         FilesViewControls(mode = mode, onModeChange = onModeChange, onSortClick = {})
         Row(
@@ -407,7 +409,8 @@ fun FileGridCard(
                             onDelete = onDelete,
                             onMove = onMove,
                             onToggleFavorite = onToggleFavorite,
-                            onRename = onRename
+                            onRename = onRename,
+                            export = LocalDownloadCenter.current?.let { center -> file.toExport { center.ensure(it) } }
                         )
                     }
                 }
@@ -419,7 +422,7 @@ fun FileGridCard(
                         .padding(8.dp)
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(colors.primary),
+                        .background(colors.primaryFill),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Filled.Check, null, modifier = Modifier.size(18.dp), tint = Color.White)
@@ -632,7 +635,7 @@ fun FileListRow(
     ) {
         if (selected) {
             Box(
-                modifier = Modifier.size(20.dp).clip(CircleShape).background(colors.primary),
+                modifier = Modifier.size(20.dp).clip(CircleShape).background(colors.primaryFill),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Filled.Check, null, modifier = Modifier.size(14.dp), tint = Color.White)
@@ -696,7 +699,8 @@ fun FileListRow(
                     onDelete = onDelete,
                     onMove = onMove,
                     onToggleFavorite = onToggleFavorite,
-                    onRename = onRename
+                    onRename = onRename,
+                    export = LocalDownloadCenter.current?.let { center -> file.toExport { center.ensure(it) } }
                 )
             }
         }
@@ -711,10 +715,24 @@ private fun FileActionsMenu(
     onDelete: (() -> Unit)?,
     onMove: (() -> Unit)?,
     onToggleFavorite: (() -> Unit)?,
-    onRename: (() -> Unit)?
+    onRename: (() -> Unit)?,
+    export: ExportFile?
 ) {
     val colors = FlesTheme.colors
+    val exporter = rememberFileExporter()
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (export != null) {
+            DropdownMenuItem(
+                text = { Text("Salvar no celular") },
+                leadingIcon = { Icon(Icons.Filled.Download, null, tint = colors.primary) },
+                onClick = { onDismiss(); exporter.save(listOf(export)) }
+            )
+            DropdownMenuItem(
+                text = { Text("Compartilhar") },
+                leadingIcon = { Icon(Icons.Filled.Share, null, tint = colors.primary) },
+                onClick = { onDismiss(); exporter.share(listOf(export)) }
+            )
+        }
         if (onToggleFavorite != null) {
             DropdownMenuItem(
                 text = { Text(if (isFavorite) "Desfavoritar" else "Favoritar") },
@@ -818,6 +836,8 @@ fun FileDetailsDialog(
     var previewError by remember(file.id) { mutableStateOf<String?>(null) }
     var previewText by remember(file.id) { mutableStateOf<String?>(null) }
     var opening by remember(file.id) { mutableStateOf(false) }
+    var saving by remember(file.id) { mutableStateOf(false) }
+    val exporter = rememberFileExporter()
     var openError by remember(file.id) { mutableStateOf<String?>(null) }
     var videoPlayerOpen by remember(file.id) { mutableStateOf(false) }
 
@@ -905,13 +925,20 @@ fun FileDetailsDialog(
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppButton(
-                        text = "Fechar",
-                        onClick = onClose,
+                        text = "Salvar",
+                        onClick = {
+                            if (!saving) {
+                                saving = true
+                                exporter.save(listOf(file.toExport { localFile ?: onEnsureLocalFile(it) })) { saving = false }
+                            }
+                        },
                         modifier = Modifier.weight(1f),
-                        variant = AppButtonVariant.Outline
+                        variant = AppButtonVariant.Outline,
+                        loading = saving,
+                        leadingIcon = Icons.Filled.Download
                     )
                     AppButton(
-                        text = "Baixar",
+                        text = "Abrir",
                         onClick = {
                             if (opening) return@AppButton
                             opening = true
@@ -929,7 +956,7 @@ fun FileDetailsDialog(
                         },
                         modifier = Modifier.weight(1f),
                         loading = opening,
-                        leadingIcon = Icons.Filled.Download
+                        leadingIcon = Icons.AutoMirrored.Filled.OpenInNew
                     )
                 }
             }

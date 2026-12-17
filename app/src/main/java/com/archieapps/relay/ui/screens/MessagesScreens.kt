@@ -1,5 +1,8 @@
 package com.archieapps.relay.ui.screens
 
+import com.archieapps.relay.ui.components.ScreenHeader
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,34 +69,25 @@ fun MessagesScreen(
     onRenameChannel: (String, String) -> Unit = { _, _ -> },
     onDeleteChannel: (String) -> Unit = {},
     onCreateSubfolder: (String, String, String, String, Boolean) -> Unit = { _, _, _, _, _ -> },
+    secureEnabled: Boolean = false,
+    onCreateChannel: (String, String, String, Boolean) -> Unit = { _, _, _, _ -> },
     onRetry: () -> Unit = {}
 ) {
     val colors = FlesTheme.colors
     var query by remember { mutableStateOf("") }
+    var createOpen by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Channel?>(null) }
     var deleteTarget by remember { mutableStateOf<Channel?>(null) }
     var subfolderTarget by remember { mutableStateOf<Channel?>(null) }
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(BorderStroke(0.5.dp, colors.border))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.Message, null, tint = colors.mutedForeground)
-                Spacer(Modifier.width(6.dp))
-                Text("Conversas", color = colors.mutedForeground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            }
-            IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, contentDescription = "Configurações")
+        ScreenHeader("Pastas") {
+            IconButtonBox(Icons.Filled.CreateNewFolder, onClick = { createOpen = true }, iconSize = 24.dp, contentDescription = "Nova pasta")
+            IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, iconSize = 24.dp, contentDescription = "Configurações")
         }
         Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             SharedSearchBar(
                 query = query,
+                placeholder = "Buscar pastas e mensagens",
                 onQueryChange = {
                     query = it
                     if (it.trim().length >= 2) onNavigateSearch(it.trim())
@@ -104,7 +98,7 @@ fun MessagesScreen(
             UiState.Loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = colors.primary)
             }
-            UiState.Empty -> EmptyState(title = "Sem conversas", description = null, icon = Icons.Filled.Message, modifier = Modifier.fillMaxSize())
+            UiState.Empty -> EmptyState(title = "Nenhuma pasta ainda", description = "Crie uma pasta para guardar notas, listas e arquivos.", icon = Icons.Filled.FolderOpen, modifier = Modifier.fillMaxSize(), actionLabel = "Nova pasta", onAction = { createOpen = true })
             is UiState.Error -> EmptyState(title = "Erro ao carregar", description = state.message, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
             is UiState.Success -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -121,6 +115,16 @@ fun MessagesScreen(
                 )
             }
         }
+    }
+    if (createOpen) {
+        CreateChannelDialog(
+            secureEnabled = secureEnabled,
+            onClose = { createOpen = false },
+            onCreate = { name, icon, color, isSecure ->
+                onCreateChannel(name, icon, color, isSecure)
+                createOpen = false
+            }
+        )
     }
     renameTarget?.let { target ->
         RenameChannelDialog(
@@ -199,7 +203,6 @@ fun ThreadScreen(
                     ChatHeader(
                         channel = state.data.channel,
                         itemCount = state.data.messages.size,
-                        onMenuClick = onOpenSettings,
                         onBack = onBack,
                         onCreateSubfolderClick = { createSubfolderOpen = true },
                         onRenameClick = { renameOpen = true },
@@ -307,8 +310,8 @@ private fun LazyListScope.renderChannelNodes(
 @Composable
 fun EmptyThreadScreen() {
     EmptyState(
-        title = "Selecione uma conversa",
-        description = "Escolha uma pasta para abrir.",
+        title = "Pasta não encontrada",
+        description = "Ela pode ter sido excluída em outro dispositivo.",
         icon = Icons.Filled.Message,
         modifier = Modifier.fillMaxSize()
     )

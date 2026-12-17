@@ -15,6 +15,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+const val COMPUTER_FOLDER_NAME = "Para o PC"
+
+fun findComputerFolder(channels: List<Channel>): Channel? =
+    channels.filter { !it.isSecure && it.name.trim().equals(COMPUTER_FOLDER_NAME, ignoreCase = true) }.minByOrNull { if (it.parentId == null) 0 else 1 }
+
 class ShareTargetViewModel(
     private val channelsRepository: ChannelsRepository,
     private val messagesRepository: MessagesRepository,
@@ -61,6 +66,16 @@ class ShareTargetViewModel(
             }.onFailure { error ->
                 _state.update { it.copy(sending = false, toast = null, error = error.userMessage()) }
             }
+        }
+    }
+
+    fun sendToComputer(onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                val channels = channelsRepository.getChannels()
+                (findComputerFolder(channels) ?: channelsRepository.createChannel(COMPUTER_FOLDER_NAME, "Inbox", "#3390ec")).id
+            }.onSuccess { sendTo(it, onDone) }
+                .onFailure { error -> _state.update { it.copy(error = error.userMessage()) } }
         }
     }
 

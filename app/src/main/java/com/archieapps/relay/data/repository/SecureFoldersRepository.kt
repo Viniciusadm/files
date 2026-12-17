@@ -6,11 +6,22 @@ import com.archieapps.relay.data.remote.SecureFolderMetaResponse
 import com.archieapps.relay.data.remote.SecurePinSetupRequest
 import com.archieapps.relay.data.remote.SecurePinVerifyRequest
 import com.archieapps.relay.data.remote.requireBody
+import com.archieapps.relay.security.PIN_LENGTH
+import com.archieapps.relay.security.PinLock
+import com.archieapps.relay.security.PinPad
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import retrofit2.HttpException
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+
+private const val HTTP_LOCKED = 423
 
 class SecureFoldersRepository(
     private val apiService: ApiService,
@@ -31,8 +42,20 @@ class SecureFoldersRepository(
             .onSuccess { meta ->
                 if (meta.configured) storage.saveMeta(meta)
                 _state.value = _state.value.copy(configured = meta.configured)
+                followServer(meta)
             }
             .getOrDefault(local)
+    }
+
+    suspend fun lockState(): PinLock = storage.getLock()
+
+    private suspend fun followServer(meta: SecureFolderMetaResponse) {
+        storage.saveLock(storage.getLock().withServer(meta.attemptsLeft, meta.lockedForSeconds, System.currentTimeMillis()))
+    }
+
+    private fun lockedError(lock: PinLock): IllegalStateException {
+        val minutes = ((lock.lockedUntil - System.currentTimeMillis() + 59_999) / 60_000).coerceAtLeast(1)
+        return IllegalStateException("Muitas tentativas erradas. Tente de novo em $minutes min.")
     }
 
     suspend fun setup(pin: String): SecureFolderMetaResponse {
@@ -44,13 +67,42 @@ class SecureFoldersRepository(
         return meta
     }
 
-    suspend fun unlock(pin: String) {
-        require(pin.matches(Regex("^[0-9]{4}$"))) { "Informe um PIN de 4 dígitos." }
+    suspend fun unlock(choices: List<String>) {
+        require(choices.size == PIN_LENGTH) { "Informe um PIN de 4 dígitos." }
+        val previous = storage.getLock()
+        if (previous.isLocked(System.currentTimeMillis())) throw lockedError(previous)
         val meta = storage.getMeta()
-            ?: runCatching { apiService.verifySecurePin(SecurePinVerifyRequest(pin)).requireBody() }.getOrElse { throw IllegalStateException("Configuração segura indisponível offline.") }
+            ?: runCatching { apiService.secureMeta().requireBody() }.getOrElse { throw IllegalStateException("Configuração segura indisponível offline.") }
+        if (meta.keyEnvelope == null) {
+            followServer(meta)
+            throw storage.getLock().let { if (it.isLocked(System.currentTimeMillis())) lockedError(it) else IllegalStateException("Configuração segura incompleta.") }
+        }
+        storage.saveLock(previous.beforeAttempt(System.currentTimeMillis()))
+        val candidates = PinPad.candidates(choices)
+        val opened = withContext(Dispatchers.Default) {
+            coroutineScope {
+                candidates
+                    .map { candidate -> async { runCatching { candidate to openKey(candidate, meta) } } }
+                    .awaitAll()
+            }
+        }.firstNotNullOfOrNull { it.getOrNull() }
+        if (opened == null) {
+            storage.saveLock(storage.getLock().afterFailure(System.currentTimeMillis()))
+            runCatching { apiService.verifySecurePin(SecurePinVerifyRequest(candidates.first())) }
+            runCatching { apiService.secureMeta().requireBody() }.onSuccess { followServer(it) }
+            val lock = storage.getLock()
+            if (lock.isLocked(System.currentTimeMillis())) throw lockedError(lock)
+            throw IllegalStateException(if (lock.attemptsLeft == 1) "PIN incorreto. Resta 1 tentativa." else "PIN incorreto. Restam ${lock.attemptsLeft} tentativas.")
+        }
+        val (pin, secureKey) = opened
+        val refused = runCatching { apiService.verifySecurePin(SecurePinVerifyRequest(pin)) }.exceptionOrNull()
+        if (refused is HttpException && refused.code() == HTTP_LOCKED) {
+            runCatching { apiService.secureMeta().requireBody() }.onSuccess { followServer(it) }
+            throw lockedError(storage.getLock())
+        }
         storage.saveMeta(meta)
-        unlockWithMeta(pin, meta)
-        runCatching { apiService.verifySecurePin(SecurePinVerifyRequest(pin)).requireBody() }
+        storage.saveLock(PinLock())
+        _state.value = SecureFolderSessionState(configured = true, unlocked = true, key = secureKey)
     }
 
     suspend fun reset(pin: String): SecureFolderMetaResponse {
@@ -95,7 +147,7 @@ class SecureFoldersRepository(
         val secureKey = ByteArray(32).also(random::nextBytes)
         val salt = ByteArray(16).also(random::nextBytes)
         val iterations = 200_000
-        val wrappingKey = deriveWrappingKey(pin, salt, iterations)
+        val wrappingKey = withContext(Dispatchers.Default) { deriveWrappingKey(pin, salt, iterations) }
         return SecurePinSetupRequest(
             pin = pin,
             keySalt = cryptoRepository.encodeBytes(salt),
@@ -106,12 +158,15 @@ class SecureFoldersRepository(
     }
 
     private suspend fun unlockWithMeta(pin: String, meta: SecureFolderMetaResponse) {
+        val secureKey = withContext(Dispatchers.Default) { openKey(pin, meta) }
+        _state.value = SecureFolderSessionState(configured = true, unlocked = true, key = secureKey)
+    }
+
+    private suspend fun openKey(pin: String, meta: SecureFolderMetaResponse): ByteArray {
         val salt = cryptoRepository.decodeBytes(meta.keySalt ?: throw IllegalStateException("Configuração segura incompleta."))
         val iterations = meta.keyIterations ?: throw IllegalStateException("Configuração segura incompleta.")
         val envelope = meta.keyEnvelope ?: throw IllegalStateException("Configuração segura incompleta.")
-        val wrappingKey = deriveWrappingKey(pin, salt, iterations)
-        val secureKey = cryptoRepository.decryptEnvelope(envelope, wrappingKey)
-        _state.value = SecureFolderSessionState(configured = true, unlocked = true, key = secureKey)
+        return cryptoRepository.decryptEnvelope(envelope, deriveWrappingKey(pin, salt, iterations))
     }
 
     private suspend fun deriveWrappingKey(pin: String, salt: ByteArray, iterations: Int): ByteArray {

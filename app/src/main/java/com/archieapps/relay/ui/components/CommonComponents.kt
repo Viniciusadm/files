@@ -1,5 +1,6 @@
 package com.archieapps.relay.ui.components
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -74,14 +75,15 @@ fun AppButton(
     leadingIcon: ImageVector? = null
 ) {
     val colors = FlesTheme.colors
-    val bg = when (variant) {
-        AppButtonVariant.Default -> colors.primary
-        AppButtonVariant.Destructive -> colors.destructive
+    val dimmed = !enabled && (variant == AppButtonVariant.Default || variant == AppButtonVariant.Destructive)
+    val bg = if (dimmed) colors.muted else when (variant) {
+        AppButtonVariant.Default -> colors.primaryFill
+        AppButtonVariant.Destructive -> colors.destructiveFill
         AppButtonVariant.Outline -> colors.background
         AppButtonVariant.Secondary -> colors.secondary
         AppButtonVariant.Ghost -> Color.Transparent
     }
-    val fg = when (variant) {
+    val fg = if (dimmed) colors.mutedForeground else when (variant) {
         AppButtonVariant.Default -> colors.primaryForeground
         AppButtonVariant.Destructive -> colors.destructiveForeground
         AppButtonVariant.Outline -> colors.foreground
@@ -92,7 +94,7 @@ fun AppButton(
     Surface(
         modifier = modifier
             .height(36.dp)
-            .alpha(if (enabled && !loading) 1f else 0.5f)
+            .alpha(if (enabled || dimmed) 1f else 0.5f)
             .clickable(enabled = enabled && !loading, onClick = onClick),
         shape = RoundedCornerShape(FlesTheme.radius.md),
         color = bg,
@@ -114,6 +116,32 @@ fun AppButton(
                 Text(text, color = fg, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
+    }
+}
+
+@Composable
+fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = if (onBack == null) 20.dp else 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack, contentDescription = "Voltar")
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            color = FlesTheme.colors.foreground,
+            fontSize = if (onBack == null) 28.sp else 20.sp,
+            lineHeight = if (onBack == null) 34.sp else 26.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        actions()
     }
 }
 
@@ -210,8 +238,8 @@ fun Badge(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(FlesTheme.radius.full),
-        color = if (active) colors.primary else Color.Transparent,
-        border = BorderStroke(1.dp, if (active) colors.primary else colors.border)
+        color = if (active) colors.primaryFill else Color.Transparent,
+        border = BorderStroke(1.dp, if (active) colors.primaryFill else colors.border)
     ) {
         Text(
             text,

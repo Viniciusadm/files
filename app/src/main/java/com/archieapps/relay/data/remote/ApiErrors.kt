@@ -14,7 +14,9 @@ fun Throwable.toFriendlyMessage(): String {
         is ApiException -> message
         is HttpException -> friendlyHttpMessage(code(), response()?.errorBody()?.string())
         is SocketTimeoutException -> "Sem conexão com o servidor."
+        is java.io.FileNotFoundException -> "Arquivo não encontrado no aparelho."
         is IOException -> "Sem conexão com o servidor."
+        is OutOfMemoryError -> "Faltou memória no aparelho para este arquivo."
         else -> message?.takeIf { it.isNotBlank() } ?: "Não foi possível concluir a operação"
     }
 }

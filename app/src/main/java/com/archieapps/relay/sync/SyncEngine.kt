@@ -1,5 +1,6 @@
 package com.archieapps.relay.sync
 
+import com.archieapps.relay.data.remote.toFriendlyMessage
 import com.archieapps.relay.data.local.db.QueueStatus
 import com.archieapps.relay.data.local.db.SyncQueueDao
 import com.archieapps.relay.data.local.db.SyncStateDao
@@ -20,7 +21,8 @@ class SyncEngine(
     private val queueDao: SyncQueueDao,
     private val syncStateDao: SyncStateDao,
     private val channelsRepository: ChannelsRepository,
-    private val messagesRepository: MessagesRepository
+    private val messagesRepository: MessagesRepository,
+    private val arrivalNotifier: ArrivalNotifier
 ) {
     @Volatile private var running = false
 
@@ -56,10 +58,11 @@ class SyncEngine(
             // Sync em lote: 1 chamada paginada para todas as pastas (antes era 1 por pasta,
             // o que gerava as rajadas de 429). O cursor incremental fica em "messages:all".
             val since = syncStateDao.byEntity(MESSAGES_SYNC_KEY)?.cursor
-            val syncedAt = messagesRepository.syncAllFromRemote(since)
+            val (syncedAt, arrivals) = messagesRepository.syncAllFromRemote(since)
             if (syncedAt != null) {
                 syncStateDao.upsert(SyncStateEntity(MESSAGES_SYNC_KEY, nowMs(), syncedAt))
             }
+            arrivalNotifier.notify(arrivals)
             queueDao.cleanupDone()
             statusStore.markSynced()
         } catch (error: Throwable) {
@@ -100,7 +103,7 @@ class SyncEngine(
                 queueDao.update(op.copy(status = QueueStatus.Done, lastError = null))
             }.onFailure { error ->
                 val attempts = op.attempts + 1
-                val message = error.message ?: error.toString()
+                val message = error.toFriendlyMessage()
                 val next = nowMs() + backoff(attempts)
                 queueDao.update(op.copy(status = QueueStatus.Queued, attempts = attempts, nextAttemptAt = next, lastError = message))
                 when (op.entity) {

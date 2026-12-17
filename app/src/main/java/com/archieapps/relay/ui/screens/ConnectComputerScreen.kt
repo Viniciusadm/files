@@ -42,6 +42,7 @@ import com.archieapps.relay.ui.components.AppButton
 import com.archieapps.relay.ui.components.AppButtonVariant
 import com.archieapps.relay.ui.components.AppCard
 import com.archieapps.relay.ui.components.IconButtonBox
+import com.archieapps.relay.ui.components.PairingCodeTransformation
 import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.withAlpha
 import com.archieapps.relay.ui.viewmodel.ConnectComputerUiState
@@ -80,7 +81,7 @@ fun ConnectComputerScreen(
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            if (state.connected) "Computador conectado" else "Envie sua chave para o computador",
+                            if (state.connected) "Computador conectado" else "Leve sua chave para o computador",
                             color = colors.cardForeground,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -104,16 +105,23 @@ fun ConnectComputerScreen(
                             AppButton("Conectar outro computador", onClick = onConnectAnother, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.Outline)
                         }
                         else -> {
-                            Text(
-                                "No computador, abra o Relay no navegador (ou rode \"relay pair\" no terminal) e digite aqui o código que aparecer. A chave vai criptografada direto para ele.",
-                                color = colors.mutedForeground,
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp
-                            )
+                            listOf(
+                                "No computador, abra o Relay no navegador ou rode relay pair no terminal.",
+                                "Digite abaixo o código que aparecer na tela dele.",
+                                "A chave vai criptografada direto para o computador."
+                            ).forEachIndexed { index, step ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(colors.primary.withAlpha(0.15f)), contentAlignment = Alignment.Center) {
+                                        Text("${index + 1}", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Text(step, modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 14.sp, lineHeight = 22.sp)
+                                }
+                            }
                             OutlinedTextField(
                                 value = state.code,
                                 onValueChange = onCodeChange,
                                 singleLine = true,
+                                visualTransformation = PairingCodeTransformation,
                                 placeholder = { Text("XXXXX-XXXXX", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = FontFamily.Monospace) },
                                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 22.sp, letterSpacing = 3.sp, textAlign = TextAlign.Center, color = colors.foreground),
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false, imeAction = ImeAction.Done),

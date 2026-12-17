@@ -1,5 +1,6 @@
 package com.archieapps.relay.ui.screens
 
+import com.archieapps.relay.ui.components.ScreenHeader
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -129,7 +130,7 @@ fun GalleryScreen(
             EmptyState(title = "Erro ao carregar", description = state.error, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
         } else if (showingFolders) {
             if (folderGroups.isEmpty()) {
-                EmptyState(title = "Sem mídias por aqui", description = null, icon = Icons.Filled.PhotoLibrary, modifier = Modifier.fillMaxSize())
+                EmptyState(title = "Nenhuma foto ou vídeo", description = "Imagens e vídeos enviados às suas pastas aparecem aqui.", icon = Icons.Filled.PhotoLibrary, modifier = Modifier.fillMaxSize())
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
@@ -148,7 +149,7 @@ fun GalleryScreen(
                 }
             }
         } else if (drillInFiles.isEmpty()) {
-            EmptyState(title = "Sem mídias por aqui", description = null, icon = Icons.Filled.PhotoLibrary, modifier = Modifier.fillMaxSize())
+            EmptyState(title = "Nenhuma foto ou vídeo", description = "Imagens e vídeos enviados às suas pastas aparecem aqui.", icon = Icons.Filled.PhotoLibrary, modifier = Modifier.fillMaxSize())
         } else if (state.mode == FilesViewMode.Grid) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
@@ -204,31 +205,7 @@ private fun GalleryHeader(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val colors = FlesTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.background)
-            .border(BorderStroke(0.5.dp, colors.border))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (showBack) {
-            IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack, contentDescription = "Voltar")
-            Spacer(Modifier.width(4.dp))
-        }
-        Row(
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                if (showBack) Icons.Filled.Folder else Icons.Filled.PhotoLibrary,
-                null,
-                tint = colors.mutedForeground
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(title, color = colors.mutedForeground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        }
-        IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, contentDescription = "Configurações")
+    ScreenHeader(title, onBack = if (showBack) onBack else null) {
+        IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, iconSize = 24.dp, contentDescription = "Configurações")
     }
 }

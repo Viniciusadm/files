@@ -9,6 +9,8 @@ import com.archieapps.relay.data.repository.CryptoRepository
 import com.archieapps.relay.data.repository.MessagesRepository
 import com.archieapps.relay.data.repository.SearchResult
 import com.archieapps.relay.data.repository.SecureFoldersRepository
+import com.archieapps.relay.security.PIN_LENGTH
+import com.archieapps.relay.security.PinPad
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -124,20 +126,34 @@ class SecureFoldersViewModel(private val repository: SecureFoldersRepository) : 
     }
 
     fun setup(onUnlocked: () -> Unit) {
-        submit(onUnlocked) { pin -> repository.setup(pin) }
+        val pin = _state.value.pin
+        submit(onUnlocked) { repository.setup(pin) }
     }
 
-    fun unlock(onUnlocked: () -> Unit) {
-        submit(onUnlocked) { pin -> repository.unlock(pin) }
+    fun choosePair(pair: String, onUnlocked: () -> Unit) {
+        val current = _state.value
+        if (current.loading || current.choices.size >= PIN_LENGTH) return
+        val choices = current.choices + pair
+        _state.update { it.copy(choices = choices, error = null) }
+        if (choices.size == PIN_LENGTH) submit(onUnlocked) { repository.unlock(choices) }
+    }
+
+    fun onLockEnded() {
+        _state.update { it.copy(lockedUntil = 0L, error = null) }
+    }
+
+    fun eraseChoice() {
+        _state.update { it.copy(choices = it.choices.dropLast(1), error = null) }
     }
 
     fun reset(onUnlocked: () -> Unit) {
-        submit(onUnlocked) { pin -> repository.reset(pin) }
+        val pin = _state.value.pin
+        submit(onUnlocked) { repository.reset(pin) }
     }
 
     fun lock() {
         repository.lock()
-        _state.update { it.copy(unlocked = false, pin = "") }
+        _state.update { it.copy(unlocked = false, pin = "", choices = emptyList(), pairs = PinPad.shuffledPairs()) }
     }
 
     private fun refresh() {
@@ -148,6 +164,7 @@ class SecureFoldersViewModel(private val repository: SecureFoldersRepository) : 
                         it.copy(
                             configured = meta?.configured == true,
                             unlocked = repository.state.value.unlocked,
+                            lockedUntil = repository.lockState().lockedUntil,
                             loading = false,
                             error = null
                         )
@@ -159,17 +176,16 @@ class SecureFoldersViewModel(private val repository: SecureFoldersRepository) : 
         }
     }
 
-    private fun submit(onUnlocked: () -> Unit, block: suspend (String) -> Unit) {
-        val pin = _state.value.pin
+    private fun submit(onUnlocked: () -> Unit, block: suspend () -> Unit) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching { block(pin) }
+            runCatching { block() }
                 .onSuccess {
-                    _state.update { it.copy(configured = true, unlocked = true, pin = "", loading = false, error = null) }
+                    _state.update { it.copy(configured = true, unlocked = true, pin = "", choices = emptyList(), loading = false, error = null) }
                     onUnlocked()
                 }
                 .onFailure { error ->
-                    _state.update { it.copy(loading = false, error = error.userMessage()) }
+                    _state.update { it.copy(pin = "", choices = emptyList(), pairs = PinPad.shuffledPairs(), lockedUntil = repository.lockState().lockedUntil, loading = false, error = error.userMessage()) }
                 }
         }
     }
@@ -179,6 +195,9 @@ data class SecureFoldersUiState(
     val configured: Boolean = false,
     val unlocked: Boolean = false,
     val pin: String = "",
+    val pairs: List<String> = PinPad.shuffledPairs(),
+    val choices: List<String> = emptyList(),
+    val lockedUntil: Long = 0L,
     val loading: Boolean = false,
     val error: String? = null
 )

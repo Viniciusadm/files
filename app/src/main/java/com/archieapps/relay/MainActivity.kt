@@ -1,7 +1,14 @@
 package com.archieapps.relay
 
-import android.widget.Toast
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -74,6 +81,11 @@ import com.archieapps.relay.ui.viewmodel.ThreadViewModel
 private const val FOREGROUND_SYNC_INTERVAL_MS = 30_000L
 
 class MainActivity : FragmentActivity() {
+    companion object {
+        const val EXTRA_FOLDER_ID = "folderId"
+    }
+
+    private var openFolderRequest by mutableStateOf<String?>(null)
 
     private lateinit var appLockViewModel: AppLockViewModel
     private val lifecycleObserver = LifecycleEventObserver { _, event ->
@@ -89,6 +101,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val appContainer = (application as FlesApp).container
+        if (savedInstanceState == null) openFolderRequest = intent.getStringExtra(EXTRA_FOLDER_ID)
         appLockViewModel = AppLockViewModel(applicationContext, appContainer.appLockStorage)
         ProcessLifecycleOwner.get().lifecycle.addObserver(lifecycleObserver)
         lifecycleScope.launch {
@@ -101,9 +114,15 @@ class MainActivity : FragmentActivity() {
         }
         setContent {
             FlesTheme {
-                FlesAppRoot(appContainer, appLockViewModel, this)
+                FlesAppRoot(appContainer, appLockViewModel, this, openFolderRequest) { openFolderRequest = null }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openFolderRequest = intent.getStringExtra(EXTRA_FOLDER_ID)
     }
 
     override fun onDestroy() {
@@ -117,7 +136,9 @@ class MainActivity : FragmentActivity() {
 fun FlesAppRoot(
     appContainer: AppContainer,
     appLockViewModel: AppLockViewModel,
-    activity: FragmentActivity
+    activity: FragmentActivity,
+    openFolderRequest: String?,
+    onFolderOpened: () -> Unit
 ) {
     val sessionViewModel = remember { SessionViewModel(appContainer.authRepository) }
     val sessionState by sessionViewModel.state.collectAsState()
@@ -159,6 +180,8 @@ fun FlesAppRoot(
                         appContainer = appContainer,
                         appLockViewModel = appLockViewModel,
                         activity = activity,
+                        openFolderRequest = openFolderRequest,
+                        onFolderOpened = onFolderOpened,
                         onLogout = {
                             appLockViewModel.resetUnlocked()
                             sessionViewModel.logout()
@@ -230,12 +253,15 @@ private fun AuthenticatedNavHost(
     appContainer: AppContainer,
     appLockViewModel: AppLockViewModel,
     activity: FragmentActivity,
+    openFolderRequest: String?,
+    onFolderOpened: () -> Unit,
     onLogout: () -> Unit
 ) {
     val navController = rememberNavController()
     LaunchedEffect(Unit) {
         appContainer.syncScheduler.scheduleNow()
     }
+    RequestNotificationPermission()
     val messagesViewModel = remember { MessagesViewModel(appContainer.channelsRepository) }
     val channelsState by messagesViewModel.state.collectAsState()
     val channelsNotice by messagesViewModel.notice.collectAsState()
@@ -301,6 +327,8 @@ private fun AuthenticatedNavHost(
                     onRenameChannel = { id, name -> messagesViewModel.renameChannel(id, name) },
                     onDeleteChannel = { id -> messagesViewModel.deleteChannel(id) },
                     onCreateSubfolder = { parentId, name, icon, color, isSecure -> createSubfolder(name, icon, color, isSecure, parentId) },
+                    secureEnabled = secureState.unlocked,
+                    onCreateChannel = createChannel,
                     onRetry = messagesViewModel::load
                 )
             }
@@ -519,11 +547,34 @@ private fun AuthenticatedNavHost(
                     onBack = { navController.popBackStack() },
                     onPinChange = secureViewModel::onPinChange,
                     onSetup = { secureViewModel.setup { navController.popBackStack() } },
-                    onUnlock = { secureViewModel.unlock { navController.popBackStack() } },
+                    onPickPair = { pair -> secureViewModel.choosePair(pair) { navController.popBackStack() } },
+                    onErasePair = secureViewModel::eraseChoice,
+                    onLockEnded = secureViewModel::onLockEnded,
                     onReset = { secureViewModel.reset { navController.popBackStack() } },
                     onLock = secureViewModel::lock
                 )
             }
+        }
+    }
+    LaunchedEffect(openFolderRequest) {
+        if (openFolderRequest != null) {
+            navController.navigate(AppRoutes.thread(openFolderRequest)) {
+                popUpTo(AppRoutes.Messages)
+                launchSingleTop = true
+            }
+            onFolderOpened()
+        }
+    }
+}
+
+@Composable
+private fun RequestNotificationPermission() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 }

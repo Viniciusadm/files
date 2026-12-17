@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.archieapps.relay.share.ShareTargetUiState
+import com.archieapps.relay.ui.components.AppButton
 import com.archieapps.relay.ui.components.AppInput
 import com.archieapps.relay.ui.components.FileIconBadge
 import com.archieapps.relay.ui.components.FolderListItem
@@ -47,6 +49,7 @@ fun ShareTargetScreen(
     state: ShareTargetUiState,
     onQueryChange: (String) -> Unit,
     onSend: (String) -> Unit,
+    onSendToComputer: () -> Unit,
     onClose: () -> Unit
 ) {
     val colors = FlesTheme.colors
@@ -67,7 +70,7 @@ fun ShareTargetScreen(
                 IconButtonBox(Icons.Filled.Close, onClick = onClose, size = 40.dp, tint = colors.foreground, contentDescription = "Fechar")
                 Spacer(Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Enviar para…", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Enviar para o Relay", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text(state.summary, color = colors.mutedForeground, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -89,6 +92,12 @@ fun ShareTargetScreen(
                     }
                 }
             }
+            AppButton(
+                "Enviar para o PC",
+                onClick = { if (!state.sending) onSendToComputer() },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp),
+                leadingIcon = Icons.Filled.Computer
+            )
             AppInput(
                 state.query,
                 onQueryChange,
@@ -96,6 +105,7 @@ fun ShareTargetScreen(
                 leadingIcon = Icons.Filled.Search,
                 modifier = Modifier.fillMaxWidth().padding(12.dp)
             )
+            Text("ESCOLHA A PASTA", modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
             LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                 items(flattenChannelTree(state.channels), key = { it.channel.id }) { item ->
                     FolderListItem(
@@ -116,7 +126,7 @@ fun ShareTargetScreen(
                     .fillMaxWidth()
                     .padding(16.dp),
                 shape = RoundedCornerShape(FlesTheme.radius.lg),
-                color = if (state.error != null) colors.destructive else colors.primary
+                color = if (state.error != null) colors.destructiveFill else colors.primaryFill
             ) {
                 Row(
                     modifier = Modifier.padding(12.dp),

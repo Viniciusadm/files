@@ -18,6 +18,7 @@ import com.archieapps.relay.data.repository.FilesRepository
 import com.archieapps.relay.data.repository.MessagesRepository
 import com.archieapps.relay.data.repository.PairingRepository
 import com.archieapps.relay.data.repository.SecureFoldersRepository
+import com.archieapps.relay.sync.ArrivalNotifier
 import com.archieapps.relay.sync.NetworkMonitor
 import com.archieapps.relay.sync.SyncEngine
 import com.archieapps.relay.sync.SyncQueueRepository
@@ -87,7 +88,8 @@ class AppContainer(context: Context) {
         queueDao = database.syncQueueDao(),
         syncStateDao = database.syncStateDao(),
         channelsRepository = channelsRepository,
-        messagesRepository = messagesRepository
+        messagesRepository = messagesRepository,
+        arrivalNotifier = ArrivalNotifier(appContext)
     )
 
     init {

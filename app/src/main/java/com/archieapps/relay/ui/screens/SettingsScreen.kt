@@ -1,5 +1,8 @@
 package com.archieapps.relay.ui.screens
 
+import com.archieapps.relay.ui.components.ScreenHeader
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,75 +73,44 @@ fun SettingsScreen(
     val colors = FlesTheme.colors
     var createOpen by remember { mutableStateOf(false) }
     var appLockDialog by remember { mutableStateOf(false) }
+    var logoutDialog by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack, contentDescription = "Voltar")
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "Configurações",
-                color = colors.foreground,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+        ScreenHeader("Configurações", onBack = onBack)
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             ProfileCard(userName, userEmail)
-            SettingsItem(
-                icon = Icons.Filled.Computer,
-                title = "Conectar computador",
-                subtitle = "Usar seus arquivos no navegador ou no terminal",
-                onClick = onNavigateConnectComputer
-            )
-            SettingsItem(
-                icon = Icons.Filled.Add,
-                title = "Nova pasta",
-                subtitle = "Criar uma pasta de conversa",
-                onClick = { createOpen = true }
-            )
-            SettingsItem(
-                icon = Icons.Filled.Key,
-                title = "Chave de criptografia",
-                subtitle = "Configurar ou regenerar sua chave",
-                onClick = onNavigateKey
-            )
-            SettingsItem(
-                icon = if (secureUnlocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
-                title = "Pastas seguras",
-                subtitle = if (secureUnlocked) "Desbloqueado" else "Bloqueado",
-                onClick = onNavigateSecureFolders
-            )
-            SettingsItem(
-                icon = Icons.Filled.Fingerprint,
-                title = "Bloqueio do aplicativo",
-                subtitle = when {
-                    appLockAvailability != BiometricAvailability.Available && !appLockEnabled ->
-                        "Indisponível neste dispositivo"
-                    appLockEnabled -> "Ativado"
-                    else -> "Desativado"
-                },
-                onClick = {
-                    onRefreshAppLockAvailability()
-                    appLockDialog = true
-                }
-            )
-            SettingsItem(
-                icon = Icons.Filled.Logout,
-                title = "Sair",
-                subtitle = null,
-                destructive = true,
-                onClick = onLogout
-            )
+            SettingsGroup("Geral") {
+                SettingsItem(Icons.Filled.CreateNewFolder, "Nova pasta", "Organize notas, listas e arquivos", onClick = { createOpen = true })
+                SettingsItem(Icons.Filled.Computer, "Conectar computador", "Use seus arquivos no navegador ou no terminal", onClick = onNavigateConnectComputer)
+            }
+            SettingsGroup("Segurança") {
+                SettingsItem(Icons.Filled.Key, "Chave de criptografia", "Ver, copiar ou configurar", onClick = onNavigateKey)
+                SettingsItem(
+                    if (secureUnlocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                    "Pastas seguras",
+                    "Protegidas por PIN",
+                    value = if (secureUnlocked) "Abertas" else "Trancadas",
+                    onClick = onNavigateSecureFolders
+                )
+                SettingsItem(
+                    Icons.Filled.Fingerprint,
+                    "Bloqueio do aplicativo",
+                    if (appLockAvailability != BiometricAvailability.Available && !appLockEnabled) "Indisponível neste dispositivo" else "Biometria ou credencial ao abrir",
+                    value = if (appLockEnabled) "Ativado" else null,
+                    onClick = {
+                        onRefreshAppLockAvailability()
+                        appLockDialog = true
+                    }
+                )
+            }
+            SettingsGroup(null) {
+                SettingsItem(Icons.AutoMirrored.Filled.Logout, "Sair da conta", "Remove a chave deste aparelho", destructive = true, onClick = { logoutDialog = true })
+            }
         }
     }
     if (createOpen) {
@@ -149,6 +121,21 @@ fun SettingsScreen(
                 onCreateChannel(name, icon, color, isSecure)
                 createOpen = false
             }
+        )
+    }
+    if (logoutDialog) {
+        AlertDialog(
+            onDismissRequest = { logoutDialog = false },
+            containerColor = colors.card,
+            title = { Text("Sair da conta?", color = colors.foreground) },
+            text = { Text("A chave de criptografia será removida deste aparelho. Para ler seus arquivos de novo, você vai precisar dela.", color = colors.mutedForeground) },
+            confirmButton = {
+                TextButton(onClick = {
+                    logoutDialog = false
+                    onLogout()
+                }) { Text("Sair", color = colors.destructive) }
+            },
+            dismissButton = { TextButton(onClick = { logoutDialog = false }) { Text("Cancelar", color = colors.mutedForeground) } }
         )
     }
     if (appLockDialog) {
@@ -231,7 +218,7 @@ private fun ProfileCard(name: String?, email: String?) {
     ) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier.size(48.dp).clip(CircleShape).background(colors.primary),
+                modifier = Modifier.size(48.dp).clip(CircleShape).background(colors.primaryFill),
                 contentAlignment = Alignment.Center
             ) {
                 Text((name ?: email)?.trim()?.firstOrNull()?.uppercase() ?: "?", color = colors.primaryForeground, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -246,39 +233,50 @@ private fun ProfileCard(name: String?, email: String?) {
 }
 
 @Composable
+private fun SettingsGroup(title: String?, content: @Composable () -> Unit) {
+    val colors = FlesTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (title != null) {
+            Text(title.uppercase(), modifier = Modifier.padding(horizontal = 4.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(FlesTheme.radius.xl),
+            color = colors.card,
+            border = BorderStroke(1.dp, colors.border)
+        ) {
+            Column(modifier = Modifier.padding(vertical = 4.dp)) { content() }
+        }
+    }
+}
+
+@Composable
 private fun SettingsItem(
     icon: ImageVector,
     title: String,
-    subtitle: String?,
+    subtitle: String,
     onClick: () -> Unit,
+    value: String? = null,
     destructive: Boolean = false
 ) {
     val colors = FlesTheme.colors
-    val fg = if (destructive) colors.destructive else colors.foreground
-    Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(FlesTheme.radius.xl),
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.border)
+    val accent = if (destructive) colors.destructive else colors.primary
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(FlesTheme.radius.md))
-                    .background(if (destructive) colors.destructive.copy(alpha = 0.1f) else colors.muted),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                if (subtitle != null) {
-                    Text(subtitle, color = colors.mutedForeground, fontSize = 12.sp)
-                }
-            }
-            Icon(Icons.Filled.ChevronRight, null, tint = colors.mutedForeground, modifier = Modifier.size(20.dp))
+        Box(
+            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(FlesTheme.radius.lg)).background(accent.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp))
         }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = if (destructive) colors.destructive else colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = colors.mutedForeground, fontSize = 13.sp)
+        }
+        if (value != null) Text(value, color = colors.mutedForeground, fontSize = 13.sp)
+        if (!destructive) Icon(Icons.Filled.ChevronRight, null, tint = colors.mutedForeground, modifier = Modifier.size(20.dp))
     }
 }
