@@ -62,7 +62,7 @@ import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.withAlpha
 import kotlinx.coroutines.delay
 
-private val SPEED_STEPS = listOf(1f, 1.5f, 2f, 0.5f)
+internal val SPEED_STEPS = listOf(1f, 1.5f, 2f, 0.5f)
 
 @Composable
 fun VideoPlayerOverlay(
@@ -313,7 +313,7 @@ internal fun PlayerControlButton(onClick: () -> Unit, content: @Composable () ->
 }
 
 @Composable
-private fun SpeedChip(speed: Float, onClick: () -> Unit) {
+internal fun SpeedChip(speed: Float, onClick: () -> Unit) {
     val label = if (speed % 1f == 0f) "${speed.toInt()}x" else "${speed}x"
     Box(
         modifier = Modifier
@@ -327,7 +327,7 @@ private fun SpeedChip(speed: Float, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SeekBar(
+internal fun SeekBar(
     positionMs: Long,
     durationMs: Long,
     onScrubStart: () -> Unit,

@@ -886,7 +886,7 @@ fun FileDetailsDialog(
                     previewText = previewText,
                     loading = previewLoading,
                     error = previewError,
-                    onPlayVideo = if (file.kind == FileKind.Video) {
+                    onPlayVideo = if (file.kind == FileKind.Video || file.kind == FileKind.Audio) {
                         {
                             if (localFile != null) {
                                 videoPlayerOpen = true
@@ -899,7 +899,7 @@ fun FileDetailsDialog(
                                             localFile = it
                                             videoPlayerOpen = true
                                         }
-                                        .onFailure { openError = it.message ?: "Falha ao carregar vídeo" }
+                                        .onFailure { openError = it.message ?: if (file.kind == FileKind.Audio) "Falha ao carregar áudio" else "Falha ao carregar vídeo" }
                                     opening = false
                                 }
                             }
@@ -959,7 +959,13 @@ fun FileDetailsDialog(
 
     if (videoPlayerOpen) {
         val playableFile = localFile
-        if (playableFile != null) {
+        if (playableFile != null && file.kind == FileKind.Audio) {
+            AudioPlayerOverlay(
+                title = file.name,
+                uri = android.net.Uri.fromFile(playableFile).toString(),
+                onClose = { videoPlayerOpen = false }
+            )
+        } else if (playableFile != null) {
             VideoPlayerOverlay(
                 title = file.name,
                 uri = android.net.Uri.fromFile(playableFile).toString(),
@@ -1028,6 +1034,27 @@ private fun FilePreviewPanel(
                             Text(durationLabel, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
+                }
+            }
+            file.kind == FileKind.Audio -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(FlesTheme.radius.lg))
+                        .clickable(enabled = onPlayVideo != null) { onPlayVideo?.invoke() },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(colors.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, "Tocar", modifier = Modifier.size(36.dp), tint = Color.White)
+                    }
+                    Text("Tocar áudio", color = colors.foreground, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
             file.isImagePreviewable() -> {
