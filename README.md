@@ -45,6 +45,8 @@ API_BASE_URL=http://10.0.2.2:8000/api/
 
 The release build is signed only when `local.properties` has `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`.
 
+**Configurações → Gravador de Voz** creates a token that can only post to `POST hooks/voice`, the webhook of the Gravador de Voz app. Recordings and their transcripts wait in a server inbox in the clear until the app syncs: it downloads them, encrypts them into the **Gravações** folder and deletes the server copy.
+
 The app syncs when it opens, every 30 seconds while it is on screen and every 15 minutes in the background, so whatever you send from the computer shows up when you open it.
 
 ## Web app and CLI
@@ -116,6 +118,7 @@ Endpoints used, relative to `API_BASE_URL`:
 | Checklist items | `POST messages/{messageId}/list-items`, `PATCH messages/{messageId}/list-items/{itemId}`, `PATCH messages/{messageId}/list-items/{itemId}/toggle`, `PATCH messages/{messageId}/list-items/reorder`, `DELETE messages/{messageId}/list-items/{itemId}` |
 | Attachments | `GET attachments/{id}/download`, `PATCH attachments/{id}/rename`, `PATCH attachments/{id}/move`, `PATCH attachments/{id}/favorite`, `DELETE attachments/{id}`, `POST attachments/bulk-move`, `POST attachments/bulk-delete` |
 | Uploads | `POST uploads`, `GET uploads/{uploadId}`, `POST uploads/{uploadId}/chunks`, `POST uploads/{uploadId}/complete`, `DELETE uploads/{uploadId}` |
+| Voice recorder inbox | `GET files/inbox`, `GET files/inbox/{id}/download`, `DELETE files/inbox/{id}`; Bearer only: `POST user/api-tokens` with `scopes: ["voice"]` |
 
 Uploads are sent in 2 MB chunks, in order; the size declared in `POST uploads` is the encrypted size (plain size + 28). `messages/sync` takes the `syncedAt` of the previous call as `since` and also returns deleted messages (with `deletedAt`) so clients can drop them.
 

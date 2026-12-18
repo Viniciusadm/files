@@ -8,6 +8,7 @@ import com.archieapps.relay.data.local.db.SyncStateEntity
 import com.archieapps.relay.data.local.db.nowMs
 import com.archieapps.relay.data.repository.ChannelsRepository
 import com.archieapps.relay.data.repository.CryptoRepository
+import com.archieapps.relay.data.repository.InboxRepository
 import com.archieapps.relay.data.repository.MessagesRepository
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -22,6 +23,7 @@ class SyncEngine(
     private val syncStateDao: SyncStateDao,
     private val channelsRepository: ChannelsRepository,
     private val messagesRepository: MessagesRepository,
+    private val inboxRepository: InboxRepository,
     private val arrivalNotifier: ArrivalNotifier
 ) {
     @Volatile private var running = false
@@ -55,6 +57,7 @@ class SyncEngine(
             drainQueue()
             channelsRepository.refreshFromRemote()
             syncStateDao.upsert(SyncStateEntity("channels", nowMs(), null))
+            if (runCatching { inboxRepository.importPending() }.getOrDefault(0) > 0) drainQueue()
             // Sync em lote: 1 chamada paginada para todas as pastas (antes era 1 por pasta,
             // o que gerava as rajadas de 429). O cursor incremental fica em "messages:all".
             val since = syncStateDao.byEntity(MESSAGES_SYNC_KEY)?.cursor

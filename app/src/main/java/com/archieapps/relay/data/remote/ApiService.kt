@@ -12,6 +12,7 @@ import retrofit2.http.PartMap
 import retrofit2.http.Path
 import retrofit2.http.POST
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 import retrofit2.http.Url
 import okhttp3.ResponseBody
 
@@ -166,7 +167,40 @@ interface ApiService {
 
     @GET
     suspend fun download(@Url url: String): ResponseBody
+
+    @GET("files/inbox")
+    suspend fun inbox(): ApiEnvelope<List<RemoteInboxItem>>
+
+    @Streaming
+    @GET("files/inbox/{id}/download")
+    suspend fun inboxDownload(@Path("id") id: String): ResponseBody
+
+    @DELETE("files/inbox/{id}")
+    suspend fun deleteInbox(@Path("id") id: String): ApiEnvelope<Unit>
+
+    @POST("user/api-tokens")
+    suspend fun createApiToken(@Body request: CreateApiTokenRequest): ApiEnvelope<RemoteApiToken>
 }
+
+data class RemoteInboxItem(
+    val id: String,
+    val name: String? = null,
+    val fileName: String? = null,
+    val mimeType: String? = null,
+    val size: Long? = null,
+    val durationMs: Long? = null,
+    val text: String? = null
+)
+
+data class CreateApiTokenRequest(
+    val name: String,
+    val scopes: List<String>
+)
+
+data class RemoteApiToken(
+    val id: String,
+    val plainTextToken: String? = null
+)
 
 data class PairingResponse(
     val id: String,

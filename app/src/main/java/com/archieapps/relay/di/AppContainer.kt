@@ -15,6 +15,7 @@ import com.archieapps.relay.data.repository.ChannelsRepository
 import com.archieapps.relay.data.repository.CryptoRepository
 import com.archieapps.relay.data.repository.DownloadCenter
 import com.archieapps.relay.data.repository.FilesRepository
+import com.archieapps.relay.data.repository.InboxRepository
 import com.archieapps.relay.data.repository.MessagesRepository
 import com.archieapps.relay.data.repository.PairingRepository
 import com.archieapps.relay.data.repository.SecureFoldersRepository
@@ -76,6 +77,12 @@ class AppContainer(context: Context) {
         channelsRepository = channelsRepository,
         messagesRepository = messagesRepository
     )
+    val inboxRepository = InboxRepository(
+        apiService = apiClient.apiService,
+        channelsRepository = channelsRepository,
+        messagesRepository = messagesRepository,
+        attachmentIo = attachmentIo
+    )
     private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val downloadCenter = DownloadCenter(
         scope = downloadScope,
@@ -89,6 +96,7 @@ class AppContainer(context: Context) {
         syncStateDao = database.syncStateDao(),
         channelsRepository = channelsRepository,
         messagesRepository = messagesRepository,
+        inboxRepository = inboxRepository,
         arrivalNotifier = ArrivalNotifier(appContext)
     )
 

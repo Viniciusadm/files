@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
@@ -39,6 +40,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.selection.SelectionContainer
+import com.archieapps.relay.data.repository.VoiceWebhook
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,12 +75,14 @@ fun SettingsScreen(
     onEnableAppLock: () -> Unit,
     onDisableAppLock: () -> Unit,
     onRefreshAppLockAvailability: () -> Unit,
+    onCreateVoiceWebhook: suspend () -> VoiceWebhook,
     onLogout: () -> Unit
 ) {
     val colors = FlesTheme.colors
     var createOpen by remember { mutableStateOf(false) }
     var appLockDialog by remember { mutableStateOf(false) }
     var logoutDialog by remember { mutableStateOf(false) }
+    var voiceDialog by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ScreenHeader("Configurações", onBack = onBack)
         Column(
@@ -87,6 +96,7 @@ fun SettingsScreen(
             SettingsGroup("Geral") {
                 SettingsItem(Icons.Filled.CreateNewFolder, "Nova pasta", "Organize notas, listas e arquivos", onClick = { createOpen = true })
                 SettingsItem(Icons.Filled.Computer, "Conectar computador", "Use seus arquivos no navegador ou no terminal", onClick = onNavigateConnectComputer)
+                SettingsItem(Icons.Filled.Mic, "Gravador de Voz", "Receba as gravações na pasta Gravações", onClick = { voiceDialog = true })
             }
             SettingsGroup("Segurança") {
                 SettingsItem(Icons.Filled.Key, "Chave de criptografia", "Ver, copiar ou configurar", onClick = onNavigateKey)
@@ -122,6 +132,9 @@ fun SettingsScreen(
                 createOpen = false
             }
         )
+    }
+    if (voiceDialog) {
+        VoiceWebhookDialog(onCreate = onCreateVoiceWebhook, onDismiss = { voiceDialog = false })
     }
     if (logoutDialog) {
         AlertDialog(
@@ -279,4 +292,63 @@ private fun SettingsItem(
         if (value != null) Text(value, color = colors.mutedForeground, fontSize = 13.sp)
         if (!destructive) Icon(Icons.Filled.ChevronRight, null, tint = colors.mutedForeground, modifier = Modifier.size(20.dp))
     }
+}
+
+@Composable
+private fun VoiceWebhookDialog(onCreate: suspend () -> VoiceWebhook, onDismiss: () -> Unit) {
+    val colors = FlesTheme.colors
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    var created by remember { mutableStateOf<VoiceWebhook?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val result = created
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.card,
+        title = { Text("Gravador de Voz", color = colors.foreground) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (result == null) {
+                    Text(
+                        "Cria um token que só serve para receber gravações. No Gravador de Voz, em Ajustes → Webhook, cole o endereço e o token. As gravações chegam na pasta Gravações, criptografadas por este aparelho.",
+                        color = colors.mutedForeground
+                    )
+                } else {
+                    Text("Endereço", color = colors.foreground, fontWeight = FontWeight.SemiBold)
+                    SelectionContainer { Text(result.url, color = colors.mutedForeground) }
+                    Text("Token", color = colors.foreground, fontWeight = FontWeight.SemiBold)
+                    SelectionContainer { Text(result.token, color = colors.mutedForeground) }
+                    Text("O token só aparece agora. Guarde-o no Gravador de Voz antes de fechar.", color = colors.mutedForeground, fontSize = 13.sp)
+                }
+                error?.let { Text(it, color = colors.destructive) }
+            }
+        },
+        confirmButton = {
+            if (result == null) {
+                TextButton(enabled = !busy, onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        runCatching { onCreate() }
+                            .onSuccess { created = it }
+                            .onFailure { error = it.message ?: "Não deu para criar o token." }
+                        busy = false
+                    }
+                }) { Text(if (busy) "Criando…" else "Criar token", color = colors.primary) }
+            } else {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(result.token)) }) { Text("Copiar token", color = colors.primary) }
+            }
+        },
+        dismissButton = {
+            if (result == null) {
+                TextButton(onClick = onDismiss) { Text("Cancelar", color = colors.mutedForeground) }
+            } else {
+                Row {
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(result.url)) }) { Text("Copiar endereço", color = colors.primary) }
+                    TextButton(onClick = onDismiss) { Text("Fechar", color = colors.mutedForeground) }
+                }
+            }
+        }
+    )
 }

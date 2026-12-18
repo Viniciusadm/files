@@ -513,6 +513,7 @@ private fun AuthenticatedNavHost(
                     },
                     onDisableAppLock = { appLockViewModel.setEnabled(false) },
                     onRefreshAppLockAvailability = { appLockViewModel.refreshAvailability() },
+                    onCreateVoiceWebhook = { appContainer.inboxRepository.createVoiceWebhook() },
                     onLogout = onLogout
                 )
             }
