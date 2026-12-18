@@ -886,10 +886,12 @@ fun FileDetailsDialog(
                     previewText = previewText,
                     loading = previewLoading,
                     error = previewError,
+                    audio = rememberAudioPlayback(if (file.kind == FileKind.Audio) localFile?.let { android.net.Uri.fromFile(it).toString() } else null),
+                    audioLoading = opening,
                     onPlayVideo = if (file.kind == FileKind.Video || file.kind == FileKind.Audio) {
                         {
                             if (localFile != null) {
-                                videoPlayerOpen = true
+                                if (file.kind == FileKind.Video) videoPlayerOpen = true
                             } else if (!opening) {
                                 opening = true
                                 openError = null
@@ -897,7 +899,7 @@ fun FileDetailsDialog(
                                     runCatching { onEnsureLocalFile(file) }
                                         .onSuccess {
                                             localFile = it
-                                            videoPlayerOpen = true
+                                            if (file.kind == FileKind.Video) videoPlayerOpen = true
                                         }
                                         .onFailure { openError = it.message ?: if (file.kind == FileKind.Audio) "Falha ao carregar áudio" else "Falha ao carregar vídeo" }
                                     opening = false
@@ -959,13 +961,7 @@ fun FileDetailsDialog(
 
     if (videoPlayerOpen) {
         val playableFile = localFile
-        if (playableFile != null && file.kind == FileKind.Audio) {
-            AudioPlayerOverlay(
-                title = file.name,
-                uri = android.net.Uri.fromFile(playableFile).toString(),
-                onClose = { videoPlayerOpen = false }
-            )
-        } else if (playableFile != null) {
+        if (playableFile != null) {
             VideoPlayerOverlay(
                 title = file.name,
                 uri = android.net.Uri.fromFile(playableFile).toString(),
@@ -982,6 +978,8 @@ private fun FilePreviewPanel(
     previewText: String?,
     loading: Boolean,
     error: String?,
+    audio: AudioPlayback? = null,
+    audioLoading: Boolean = false,
     onPlayVideo: (() -> Unit)? = null
 ) {
     val colors = FlesTheme.colors
@@ -1038,23 +1036,17 @@ private fun FilePreviewPanel(
             }
             file.kind == FileKind.Audio -> {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(FlesTheme.radius.lg))
-                        .clickable(enabled = onPlayVideo != null) { onPlayVideo?.invoke() },
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(colors.primary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, "Tocar", modifier = Modifier.size(36.dp), tint = Color.White)
-                    }
-                    Text("Tocar áudio", color = colors.foreground, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    FileIconBadge(file.kind, large = true)
+                    InlineAudioPlayer(
+                        title = file.name,
+                        playback = audio,
+                        loading = audioLoading,
+                        onPlayRequest = { onPlayVideo?.invoke() }
+                    )
                 }
             }
             file.isImagePreviewable() -> {

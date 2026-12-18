@@ -959,8 +959,10 @@ private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> 
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val isAudio = attachment.kind == FileKind.Audio
-    var playing by remember(attachment.id) { mutableStateOf<File?>(null) }
+    if (attachment.kind == FileKind.Audio) {
+        AudioAttachmentCard(attachment, onRetryUpload, onCancelUpload, onDownload, fileItem)
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1001,7 +1003,7 @@ private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> 
                     error = null
                     scope.launch {
                         runCatching { onDownload(attachment) }
-                            .onSuccess { if (isAudio) playing = it else openFile(context, it, attachment.mimeType) }
+                            .onSuccess { openFile(context, it, attachment.mimeType) }
                             .onFailure { error = it.message ?: "Falha no download" }
                         busy = false
                     }
@@ -1009,19 +1011,72 @@ private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> 
             contentAlignment = Alignment.Center
         ) {
             if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.primary)
-            else if (isAudio) Icon(Icons.Filled.PlayArrow, "Tocar", modifier = Modifier.size(18.dp), tint = colors.primary)
             else Icon(Icons.Filled.Download, null, modifier = Modifier.size(16.dp), tint = colors.primary)
         }
         if (LocalFileActions.current != null && attachment.uploadStatus == UploadStatus.Uploaded) {
             FileMoreButton(file = fileItem, tint = colors.bubbleOwnForeground, size = 36.dp)
         }
     }
-    playing?.let { file ->
-        AudioPlayerOverlay(
+}
+
+@Composable
+private fun AudioAttachmentCard(attachment: Attachment, onRetryUpload: () -> Unit, onCancelUpload: () -> Unit, onDownload: suspend (Attachment) -> File, fileItem: FileItem) {
+    val colors = FlesTheme.colors
+    val scope = rememberCoroutineScope()
+    var localFile by remember(attachment.id) { mutableStateOf<File?>(null) }
+    var loading by remember(attachment.id) { mutableStateOf(false) }
+    var error by remember(attachment.id) { mutableStateOf<String?>(null) }
+    val playback = rememberAudioPlayback(localFile?.let { android.net.Uri.fromFile(it).toString() })
+    val ready = attachment.uploadStatus == UploadStatus.Uploaded
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(FlesTheme.radius.lg))
+            .background(colors.muted.withAlpha(0.6f))
+            .border(BorderStroke(0.5.dp, colors.border), RoundedCornerShape(FlesTheme.radius.lg))
+            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(documentIcon(attachment.kind), null, modifier = Modifier.size(18.dp), tint = colors.primary)
+            Text(
+                attachment.fileName,
+                modifier = Modifier.weight(1f),
+                color = colors.bubbleOwnForeground,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(formatBytes(attachment.size), color = colors.bubbleOwnForeground.withAlpha(0.65f), fontSize = 11.sp)
+            if (LocalFileActions.current != null && ready) {
+                FileMoreButton(file = fileItem, tint = colors.bubbleOwnForeground, size = 32.dp)
+            }
+        }
+        if (!ready) {
+            UploadProgressPanel(attachment, onRetryUpload, onCancelUpload)
+        }
+        InlineAudioPlayer(
             title = attachment.fileName,
-            uri = android.net.Uri.fromFile(file).toString(),
-            onClose = { playing = null }
+            playback = playback,
+            loading = loading,
+            enabled = ready,
+            foreground = colors.bubbleOwnForeground,
+            modifier = Modifier.padding(end = 6.dp),
+            onPlayRequest = {
+                if (!loading) {
+                    loading = true
+                    error = null
+                    scope.launch {
+                        runCatching { onDownload(attachment) }
+                            .onSuccess { localFile = it }
+                            .onFailure { error = it.message ?: "Falha ao carregar áudio" }
+                        loading = false
+                    }
+                }
+            }
         )
+        error?.let { Text(it, color = colors.destructive, fontSize = 11.sp, maxLines = 2) }
     }
 }
 

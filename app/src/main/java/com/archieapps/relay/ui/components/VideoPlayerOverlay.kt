@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -63,6 +65,10 @@ import com.archieapps.relay.ui.theme.withAlpha
 import kotlinx.coroutines.delay
 
 internal val SPEED_STEPS = listOf(1f, 1.5f, 2f, 0.5f)
+
+object VideoLoop {
+    var enabled by mutableStateOf(true)
+}
 
 @Composable
 fun VideoPlayerOverlay(
@@ -105,9 +111,13 @@ fun VideoPlayerContent(
     val player = remember(uri) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(uri))
+            repeatMode = if (VideoLoop.enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             prepare()
             playWhenReady = autoPlay
         }
+    }
+    LaunchedEffect(player, VideoLoop.enabled) {
+        player.repeatMode = if (VideoLoop.enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
 
     var isPlaying by remember { mutableStateOf(false) }
@@ -280,6 +290,22 @@ fun VideoPlayerContent(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (VideoLoop.enabled) Color.White.withAlpha(0.28f) else Color.Transparent)
+                            .pointerInput(Unit) { detectTapGestures(onTap = { VideoLoop.enabled = !VideoLoop.enabled }) }
+                            .padding(6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (VideoLoop.enabled) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                            if (VideoLoop.enabled) "Repetir ligado" else "Repetir desligado",
+                            tint = if (VideoLoop.enabled) Color.White else Color.White.withAlpha(0.6f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
                     SpeedChip(
                         speed = SPEED_STEPS[speedIndex],
                         onClick = {
@@ -332,7 +358,9 @@ internal fun SeekBar(
     durationMs: Long,
     onScrubStart: () -> Unit,
     onScrubChange: (Long) -> Unit,
-    onScrubEnd: (Long) -> Unit
+    onScrubEnd: (Long) -> Unit,
+    color: Color = Color.White,
+    trackColor: Color = Color.White.withAlpha(0.3f)
 ) {
     var widthPx by remember { mutableStateOf(0) }
     val safeDuration = durationMs.coerceAtLeast(1L)
@@ -382,7 +410,7 @@ internal fun SeekBar(
                 .fillMaxWidth()
                 .height(3.dp)
                 .clip(RoundedCornerShape(FlesTheme.radius.full))
-                .background(Color.White.withAlpha(0.3f))
+                .background(trackColor)
                 .align(Alignment.Center)
         )
         Box(
@@ -390,7 +418,7 @@ internal fun SeekBar(
                 .fillMaxWidth(progress)
                 .height(3.dp)
                 .clip(RoundedCornerShape(FlesTheme.radius.full))
-                .background(Color.White)
+                .background(color)
                 .align(Alignment.CenterStart)
         )
         val thumbOffsetPx = (progress * widthPx).toInt()
@@ -400,7 +428,7 @@ internal fun SeekBar(
                 .offsetPx(thumbOffsetPx)
                 .size(14.dp)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(color)
         )
     }
 }
