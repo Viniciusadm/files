@@ -89,6 +89,7 @@ relay pair                                 # type the code on the phone
 | `relay note "text"` / `echo text \| relay note -` | Sends a note (a link to open on the phone, for example) |
 | `relay pull [folder] [-o dir] [--delete] [--watch [s]]` | Downloads what arrived since the last pull; `--delete` moves instead of copying; `--watch` keeps going; `--notify` shows a desktop notification |
 | `relay copy [folder] [--notify]` | Puts the last received item in the clipboard: text, picture or file (needs `xclip`, and ImageMagick for non-PNG pictures) |
+| `relay text [folder] [--file <name or #id>] [--copy]` | Prints the text sent with the last received item (or with a given file), such as a recording's transcription |
 | `relay link [folder] [--notify]` | Uploads an **unencrypted** copy of the last received file and copies a public link that lasts 5 minutes |
 | `relay get <name or #id…>` / `relay get --latest 3` | Downloads specific files |
 | `relay ls [folder] [--all]`, `relay folders` | Lists files and folders |

@@ -404,6 +404,33 @@ program
   });
 
 program
+  .command('text [folder]')
+  .alias('texto')
+  .description('Mostra o texto do último item recebido (ex.: a transcrição de uma gravação).')
+  .option('-f, --file <file>', 'texto da mensagem deste arquivo (nome ou #id)')
+  .option('-c, --copy', 'copiar também para a área de transferência')
+  .option('--json', 'saída em JSON')
+  .action(async (folderReference: string | undefined, options: { file?: string; copy?: boolean; json?: boolean }) => {
+    const context = await Context.open();
+    let message;
+    if (options.file) {
+      const [file] = await context.resolveFiles([options.file], folderReference);
+      const { messages } = await context.load();
+      message = messages.find((item) => item.id === file!.messageId);
+      if (!message) throw new CliError(`Mensagem do arquivo "${options.file}" não encontrada.`);
+    } else {
+      message = (await context.latestMessage(folderReference)).message;
+    }
+    const text = message.text?.trim() ?? '';
+    const names = message.attachments.map((file) => file.name ?? '🔒');
+    if (!text) throw new CliError(`${names.length > 0 ? `"${names.join('", "')}"` : 'O último item'} não tem texto.`);
+    if (options.copy) await copyText(text);
+    if (options.json) printJson({ id: message.id, text, files: message.attachments.map((file) => fileJson(file)), createdAt: message.createdAt });
+    else process.stdout.write(`${text}\n`);
+    if (options.copy) info('✓ Copiado para a área de transferência.');
+  });
+
+program
   .command('link [folder]')
   .description('Cria um link público de 5 minutos para o último arquivo recebido e copia o endereço.')
   .option('--notify', 'mostrar uma notificação na área de trabalho')

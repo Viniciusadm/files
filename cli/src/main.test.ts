@@ -355,6 +355,27 @@ describe('relay CLI', () => {
     assert.match(loose.stderr, /não é uma pasta/);
   });
 
+  it('shows the text sent with the latest item or a given file', async () => {
+    await writeFile(join(work, 'gravação.m4a'), 'áudio');
+    await writeFile(join(work, 'foto.jpg'), 'foto');
+    assert.equal((await relay(['send', 'gravação.m4a', '-m', 'Primeiro ponto.\n\nSegundo ponto.'])).code, 0);
+
+    const latest = await relay(['text']);
+    assert.equal(latest.code, 0, latest.stderr);
+    assert.equal(latest.stdout, 'Primeiro ponto.\n\nSegundo ponto.\n');
+
+    assert.equal((await relay(['send', 'foto.jpg'])).code, 0);
+    const empty = await relay(['texto']);
+    assert.equal(empty.code, 1);
+    assert.match(empty.stderr, /"foto\.jpg" não tem texto/);
+
+    const byFile = await relay(['text', '--file', 'gravacao.m4a', '--json']);
+    assert.equal(byFile.code, 0, byFile.stderr);
+    const json = JSON.parse(byFile.stdout);
+    assert.equal(json.text, 'Primeiro ponto.\n\nSegundo ponto.');
+    assert.deepEqual(json.files.map((file: { name: string }) => file.name), ['gravação.m4a']);
+  });
+
   it('refuses folders without -r', async () => {
     const result = await relay(['send', '.']);
     assert.equal(result.code, 1);
