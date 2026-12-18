@@ -62,24 +62,24 @@ fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Bem-vindo ao Relay", color = colors.foreground, fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold)
+                Text("Bem-vindo ao Relay", color = colors.foreground, fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Seus arquivos, notas e listas, criptografados de ponta a ponta.", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
             }
             if (keyConfigured) {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("E-mail", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("E-mail", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         AppInput(state.email, onEmailChange, "email@email.com")
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Senha", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Senha", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         AppInput(state.password, onPasswordChange, "Sua senha", visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation())
                         Text(
                             if (passwordVisible) "Ocultar senha" else "Mostrar senha",
                             modifier = Modifier.clickable { passwordVisible = !passwordVisible }.padding(vertical = 6.dp),
                             color = colors.primary,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Bold
                         )
                     }
                     if (state.error != null) {
@@ -96,7 +96,7 @@ fun LoginScreen(
             } else {
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.background(colors.favorite.withAlpha(0.12f)).padding(12.dp)) {
-                        Text("Primeiro, a chave de criptografia", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Primeiro, a chave de criptografia", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.height(4.dp))
                         Text("Sem ela, nada pode ser enviado nem lido.", color = colors.mutedForeground, fontSize = 12.sp, lineHeight = 16.sp)
                         Spacer(Modifier.height(8.dp))

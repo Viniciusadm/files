@@ -131,7 +131,7 @@ fun FolderAvatar(
                 name.take(2).uppercase(),
                 color = Color.White,
                 fontSize = if (size <= 32.dp) 12.sp else 14.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.ExtraBold
             )
         }
     }
@@ -167,7 +167,7 @@ fun FolderGridCard(
             color = colors.foreground,
             fontSize = 13.sp,
             lineHeight = 18.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -226,7 +226,7 @@ fun FolderListItem(
                     color = colors.sidebarForeground,
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)

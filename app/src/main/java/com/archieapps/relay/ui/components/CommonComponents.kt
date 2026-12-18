@@ -1,5 +1,9 @@
 package com.archieapps.relay.ui.components
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.archieapps.relay.ui.theme.Nunito
+import com.archieapps.relay.ui.theme.ButtonText
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -79,7 +83,7 @@ fun AppButton(
     val bg = if (dimmed) colors.muted else when (variant) {
         AppButtonVariant.Default -> colors.primaryFill
         AppButtonVariant.Destructive -> colors.destructiveFill
-        AppButtonVariant.Outline -> colors.background
+        AppButtonVariant.Outline -> colors.secondary
         AppButtonVariant.Secondary -> colors.secondary
         AppButtonVariant.Ghost -> Color.Transparent
     }
@@ -90,30 +94,28 @@ fun AppButton(
         AppButtonVariant.Secondary -> colors.secondaryForeground
         AppButtonVariant.Ghost -> colors.foreground
     }
-    val border = if (variant == AppButtonVariant.Outline) BorderStroke(1.dp, colors.input) else null
     Surface(
         modifier = modifier
-            .height(36.dp)
+            .height(52.dp)
             .alpha(if (enabled || dimmed) 1f else 0.5f)
+            .clip(CircleShape)
             .clickable(enabled = enabled && !loading, onClick = onClick),
-        shape = RoundedCornerShape(FlesTheme.radius.md),
-        color = bg,
-        border = border,
-        shadowElevation = if (variant == AppButtonVariant.Ghost) 0.dp else 1.dp
+        shape = CircleShape,
+        color = bg
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (loading) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = fg)
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp, color = fg)
             } else {
                 if (leadingIcon != null) {
-                    Icon(leadingIcon, null, modifier = Modifier.size(16.dp), tint = fg)
+                    Icon(leadingIcon, null, modifier = Modifier.size(20.dp), tint = fg)
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(text, color = fg, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(text, color = fg, style = ButtonText, maxLines = 1)
             }
         }
     }
@@ -124,12 +126,14 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composab
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = if (onBack == null) 20.dp else 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = if (onBack == null) 20.dp else 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (onBack != null) {
-            IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack, contentDescription = "Voltar")
-            Spacer(Modifier.width(8.dp))
+        CompositionLocalProvider(LocalHeaderAction provides true) {
+            if (onBack != null) {
+                IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
+                Spacer(Modifier.width(12.dp))
+            }
         }
         Text(
             title,
@@ -137,13 +141,20 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composab
             color = FlesTheme.colors.foreground,
             fontSize = if (onBack == null) 28.sp else 20.sp,
             lineHeight = if (onBack == null) 34.sp else 26.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Black,
+            letterSpacing = if (onBack == null) (-0.4).sp else 0.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        actions()
+        CompositionLocalProvider(LocalHeaderAction provides true) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                actions()
+            }
+        }
     }
 }
+
+val LocalHeaderAction = staticCompositionLocalOf { false }
 
 @Composable
 fun IconButtonBox(
@@ -156,15 +167,17 @@ fun IconButtonBox(
     iconSize: Dp = 20.dp,
     contentDescription: String? = null
 ) {
+    val header = LocalHeaderAction.current && background == Color.Transparent
+    val iconTint = if (header && tint == FlesTheme.colors.foreground) FlesTheme.colors.foreground else tint
     Box(
         modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(FlesTheme.radius.md))
-            .background(background)
+            .size(if (header) 44.dp else size)
+            .clip(CircleShape)
+            .background(if (header) FlesTheme.colors.card else background)
             .clickable(onClickLabel = contentDescription, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription, modifier = Modifier.size(iconSize), tint = tint)
+        Icon(icon, contentDescription, modifier = Modifier.size(if (header) iconSize.coerceAtMost(22.dp) else iconSize), tint = iconTint)
     }
 }
 
@@ -182,22 +195,25 @@ fun AppInput(
     val colors = FlesTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(if (singleLine) 24.dp else 20.dp)
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = minHeight)
-            .border(1.dp, if (focused) colors.ring else colors.input, RoundedCornerShape(FlesTheme.radius.md))
-            .padding(horizontal = 12.dp, vertical = if (minHeight > 40.dp) 8.dp else 0.dp),
+            .defaultMinSize(minHeight = minHeight.coerceAtLeast(48.dp))
+            .clip(shape)
+            .background(colors.card)
+            .border(1.5.dp, if (focused) colors.primary else Color.Transparent, shape)
+            .padding(horizontal = 18.dp, vertical = if (singleLine) 0.dp else 12.dp),
         verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top
     ) {
         if (leadingIcon != null) {
-            Icon(leadingIcon, null, modifier = Modifier.size(16.dp), tint = colors.mutedForeground)
-            Spacer(Modifier.width(8.dp))
+            Icon(leadingIcon, null, modifier = Modifier.size(20.dp), tint = colors.mutedForeground)
+            Spacer(Modifier.width(10.dp))
         }
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.weight(1f),
-            textStyle = TextStyle(color = colors.foreground, fontSize = 14.sp, lineHeight = 20.sp),
+            textStyle = TextStyle(color = colors.foreground, fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 22.sp),
             singleLine = singleLine,
             cursorBrush = SolidColor(colors.primary),
             interactionSource = interactionSource,
@@ -205,7 +221,7 @@ fun AppInput(
             decorationBox = { inner ->
                 Box {
                     if (value.isEmpty()) {
-                        Text(placeholder, color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp)
+                        Text(placeholder, color = colors.mutedForeground, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = if (singleLine) 1 else Int.MAX_VALUE)
                     }
                     inner()
                 }
@@ -220,10 +236,9 @@ fun AppCard(
     content: @Composable () -> Unit
 ) {
     Surface(
-        modifier = modifier.shadow(1.dp, RoundedCornerShape(FlesTheme.radius.xl)),
-        shape = RoundedCornerShape(FlesTheme.radius.xl),
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
         color = FlesTheme.colors.card,
-        border = BorderStroke(1.dp, FlesTheme.colors.border),
         content = content
     )
 }
@@ -238,15 +253,14 @@ fun Badge(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(FlesTheme.radius.full),
-        color = if (active) colors.primaryFill else Color.Transparent,
-        border = BorderStroke(1.dp, if (active) colors.primaryFill else colors.border)
+        color = if (active) colors.primaryFill else colors.card
     ) {
         Text(
             text,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             color = if (active) colors.primaryForeground else colors.mutedForeground,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
             maxLines = 1
         )
     }
@@ -269,22 +283,22 @@ fun EmptyState(
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(64.dp)
                 .clip(CircleShape)
-                .background(colors.muted),
+                .background(colors.card),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, modifier = Modifier.size(24.dp), tint = colors.mutedForeground)
+            Icon(icon, null, modifier = Modifier.size(30.dp), tint = colors.mutedForeground)
         }
         Spacer(Modifier.height(16.dp))
-        Text(title, color = colors.foreground, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(title, color = colors.foreground, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
         if (description != null) {
             Spacer(Modifier.height(4.dp))
-            Text(description, color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+            Text(description, color = colors.mutedForeground, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
         }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(16.dp))
-            AppButton(text = actionLabel, onClick = onAction, variant = AppButtonVariant.Outline)
+            AppButton(text = actionLabel, onClick = onAction)
         }
     }
 }

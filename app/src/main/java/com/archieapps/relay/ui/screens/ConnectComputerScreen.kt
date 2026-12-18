@@ -61,7 +61,7 @@ fun ConnectComputerScreen(
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
             Spacer(Modifier.width(4.dp))
-            Text("Conectar computador", color = colors.foreground, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("Conectar computador", color = colors.foreground, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
         }
         Column(
             modifier = Modifier
@@ -84,7 +84,7 @@ fun ConnectComputerScreen(
                             if (state.connected) "Computador conectado" else "Leve sua chave para o computador",
                             color = colors.cardForeground,
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -112,7 +112,7 @@ fun ConnectComputerScreen(
                             ).forEachIndexed { index, step ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(colors.primary.withAlpha(0.15f)), contentAlignment = Alignment.Center) {
-                                        Text("${index + 1}", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("${index + 1}", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                                     }
                                     Text(step, modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 14.sp, lineHeight = 22.sp)
                                 }

@@ -221,11 +221,11 @@ private fun ProfileCard(name: String?, email: String?) {
                 modifier = Modifier.size(48.dp).clip(CircleShape).background(colors.primaryFill),
                 contentAlignment = Alignment.Center
             ) {
-                Text((name ?: email)?.trim()?.firstOrNull()?.uppercase() ?: "?", color = colors.primaryForeground, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text((name ?: email)?.trim()?.firstOrNull()?.uppercase() ?: "?", color = colors.primaryForeground, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(name?.takeIf { it.isNotBlank() } ?: "Sua conta", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(name?.takeIf { it.isNotBlank() } ?: "Sua conta", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 if (email != null) Text(email, color = colors.mutedForeground, fontSize = 13.sp)
             }
         }
@@ -237,7 +237,7 @@ private fun SettingsGroup(title: String?, content: @Composable () -> Unit) {
     val colors = FlesTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) {
-            Text(title.uppercase(), modifier = Modifier.padding(horizontal = 4.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+            Text(title.uppercase(), modifier = Modifier.padding(horizontal = 4.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
         }
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -273,7 +273,7 @@ private fun SettingsItem(
         }
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = if (destructive) colors.destructive else colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(title, color = if (destructive) colors.destructive else colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(subtitle, color = colors.mutedForeground, fontSize = 13.sp)
         }
         if (value != null) Text(value, color = colors.mutedForeground, fontSize = 13.sp)

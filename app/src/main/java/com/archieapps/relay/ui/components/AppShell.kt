@@ -60,42 +60,41 @@ fun AppShell(
     showBottomNav: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxSize().background(FlesTheme.colors.background)) {
+    val currentTab = when (section) {
+        MainSection.Messages -> MainTab.Messages
+        MainSection.Gallery -> MainTab.Gallery
+        MainSection.Files -> MainTab.Files
+        else -> null
+    }
+    val navVisible = showBottomNav && currentTab != null
+    Column(modifier = Modifier.fillMaxSize().background(FlesTheme.colors.background)) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         ) {
             content()
+            DownloadsBanner(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .then(if (navVisible) Modifier else Modifier.navigationBarsPadding())
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp)
+            )
         }
-        if (showBottomNav) {
-            val currentTab = when (section) {
-                MainSection.Messages -> MainTab.Messages
-                MainSection.Gallery -> MainTab.Gallery
-                MainSection.Files -> MainTab.Files
-                else -> null
-            }
-            if (currentTab != null) {
-                FloatingBottomNav(
-                    current = currentTab,
-                    onSelect = { selected ->
-                        when (selected) {
-                            MainTab.Messages -> onNavigateMessages()
-                            MainTab.Gallery -> onNavigateGallery()
-                            MainTab.Files -> onNavigateFiles()
-                        }
+        if (navVisible && currentTab != null) {
+            BottomNav(
+                current = currentTab,
+                onSelect = { selected ->
+                    when (selected) {
+                        MainTab.Messages -> onNavigateMessages()
+                        MainTab.Gallery -> onNavigateGallery()
+                        MainTab.Files -> onNavigateFiles()
                     }
-                )
-            }
+                }
+            )
         }
-        // Faixa de downloads: ancorada na base, acima da navegação flutuante quando ela existe.
-        DownloadsBanner(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = if (showBottomNav) 92.dp else 12.dp)
-        )
     }
 }
 
@@ -148,7 +147,7 @@ fun CreateChannelDialog(
                 if (secureOptionVisible) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = isSecure, onCheckedChange = { isSecure = it })
-                        Text("Segura", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Segura", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

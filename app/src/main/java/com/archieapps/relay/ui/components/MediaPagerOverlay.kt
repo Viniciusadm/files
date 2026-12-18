@@ -76,11 +76,13 @@ fun MediaPagerOverlay(
     var controlsVisible by remember { mutableStateOf(true) }
     var currentPage by remember { mutableStateOf(pagerState.currentPage) }
     var activePageZoomed by remember { mutableStateOf(false) }
+    var keepPlaying by remember { mutableStateOf(false) }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect {
             currentPage = it
             activePageZoomed = false
+            if (files.getOrNull(it)?.kind != FileKind.Video) keepPlaying = false
         }
     }
 
@@ -117,7 +119,9 @@ fun MediaPagerOverlay(
                     onControlsAutoHide = { controlsVisible = false },
                     onEnsureLocalFile = onEnsureLocalFile,
                     onClose = onClose,
-                    onZoomChange = { zoomed -> if (isActive) activePageZoomed = zoomed }
+                    onZoomChange = { zoomed -> if (isActive) activePageZoomed = zoomed },
+                    autoPlay = keepPlaying,
+                    onPlayingChange = { playing -> if (isActive) keepPlaying = playing }
                 )
             }
 
@@ -137,7 +141,7 @@ fun MediaPagerOverlay(
                         modifier = Modifier.weight(1f),
                         color = Color.White,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -145,7 +149,7 @@ fun MediaPagerOverlay(
                         "${currentPage + 1}/${files.size}",
                         color = Color.White.withAlpha(0.75f),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Bold
                     )
                     if (currentFile != null) {
                         val exports = listOf(currentFile.toExport(onEnsureLocalFile))
@@ -174,6 +178,10 @@ fun MediaPagerOverlay(
                             }
                         }
                     }
+                    if (currentFile != null && LocalFileActions.current != null) {
+                        Spacer(Modifier.width(8.dp))
+                        FileMoreButton(file = currentFile, tint = Color.White, background = Color.White.withAlpha(0.12f))
+                    }
                     Spacer(Modifier.width(8.dp))
                     PlayerControlButton(onClick = onClose) {
                         Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(22.dp))
@@ -193,7 +201,9 @@ private fun MediaPage(
     onControlsAutoHide: () -> Unit,
     onEnsureLocalFile: suspend (FileItem) -> File,
     onClose: () -> Unit,
-    onZoomChange: (Boolean) -> Unit
+    onZoomChange: (Boolean) -> Unit,
+    autoPlay: Boolean,
+    onPlayingChange: (Boolean) -> Unit
 ) {
     var localFile by remember(file.id) { mutableStateOf(file.existingLocalFile()) }
     var loadError by remember(file.id) { mutableStateOf<String?>(null) }
@@ -225,7 +235,9 @@ private fun MediaPage(
                         controlsVisible = controlsVisible,
                         onToggleControls = onToggleControls,
                         onControlsAutoHide = onControlsAutoHide,
-                        onClose = onClose
+                        onClose = onClose,
+                        autoPlay = autoPlay,
+                        onPlayingChange = onPlayingChange
                     )
                 } else {
                     VideoThumbnailPreview(
@@ -383,7 +395,7 @@ private fun BoxScope.DownloadProgressIndicator(attachmentId: String) {
                 strokeWidth = 4.dp
             )
             Spacer(Modifier.size(12.dp))
-            Text("${(fraction * 100).roundToInt()}%", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text("${(fraction * 100).roundToInt()}%", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         } else {
             CircularProgressIndicator(
                 modifier = Modifier.size(48.dp),
@@ -401,7 +413,7 @@ private fun BoxScope.CenteredMessage(message: String) {
         modifier = Modifier.align(Alignment.Center).padding(24.dp),
         color = Color.White,
         fontSize = 13.sp,
-        fontWeight = FontWeight.Medium
+        fontWeight = FontWeight.Bold
     )
 }
 

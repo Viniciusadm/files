@@ -95,7 +95,7 @@ fun SecureFoldersScreen(
             ) {
                 LockBadge(Icons.Filled.LockOpen)
                 Spacer(Modifier.height(20.dp))
-                Text("Pastas seguras abertas", color = colors.foreground, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text("Pastas seguras abertas", color = colors.foreground, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(8.dp))
                 Text("Elas aparecem junto com as outras pastas até você trancar de novo ou fechar o app.", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(24.dp))
@@ -109,11 +109,11 @@ fun SecureFoldersScreen(
                 val seconds = (state.lockedUntil - now + 999) / 1000
                 LockBadge(Icons.Filled.Lock)
                 Spacer(Modifier.height(20.dp))
-                Text("Pastas seguras bloqueadas", color = colors.foreground, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text("Pastas seguras bloqueadas", color = colors.foreground, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(8.dp))
                 Text("Foram 5 tentativas erradas. Você pode tentar de novo em:", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
-                Text("%d:%02d".format(seconds / 60, seconds % 60), color = colors.foreground, fontSize = 36.sp, fontWeight = FontWeight.SemiBold)
+                Text("%d:%02d".format(seconds / 60, seconds % 60), color = colors.foreground, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(24.dp))
                 AppButton("Esqueci o PIN", variant = AppButtonVariant.Ghost, onClick = { confirmReset = true })
             }
@@ -132,7 +132,7 @@ fun SecureFoldersScreen(
                     },
                     color = colors.foreground,
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.ExtraBold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -315,6 +315,6 @@ private fun PadKey(label: String, enabled: Boolean, onClick: () -> Unit, modifie
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = colors.foreground, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = colors.foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     }
 }

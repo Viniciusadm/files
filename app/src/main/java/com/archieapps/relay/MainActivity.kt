@@ -47,6 +47,7 @@ import com.archieapps.relay.di.AppContainer
 import com.archieapps.relay.security.BiometricAuthenticator
 import androidx.compose.runtime.CompositionLocalProvider
 import com.archieapps.relay.ui.components.AppShell
+import com.archieapps.relay.ui.components.FileActionsHost
 import com.archieapps.relay.ui.components.LocalDownloadCenter
 import com.archieapps.relay.ui.components.MainSection
 import com.archieapps.relay.ui.navigation.AppRoutes
@@ -347,6 +348,14 @@ private fun AuthenticatedNavHost(
             var keyConfigured by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { keyConfigured = appContainer.cryptoRepository.hasKey() }
             Shell(MainSection.Messages, navigateMessages, navigateGallery, navigateFiles, showBottomNav = false) {
+                FileActionsHost(
+                    channels = allChannels,
+                    currentFolderId = folderId,
+                    onDelete = threadViewModel::deleteAttachment,
+                    onMove = threadViewModel::moveAttachment,
+                    onToggleFavorite = threadViewModel::favoriteAttachment,
+                    onRename = threadViewModel::renameAttachment
+                ) {
                 ThreadScreen(
                     state = state,
                     action = action,
@@ -374,6 +383,7 @@ private fun AuthenticatedNavHost(
                     onDownload = threadViewModel::downloadToCache,
                     onRetry = threadViewModel::load
                 )
+                }
             }
         }
         composable(AppRoutes.Gallery) {
@@ -385,8 +395,21 @@ private fun AuthenticatedNavHost(
             ToastEffect(fileAction?.message, filesViewModel::clearAction)
             val context = LocalContext.current
             Shell(MainSection.Gallery, navigateMessages, navigateGallery, navigateFiles) {
+                FileActionsHost(
+                    channels = allChannels,
+                    currentFolderId = null,
+                    onDelete = filesViewModel::deleteFile,
+                    onMove = filesViewModel::moveFile,
+                    onToggleFavorite = filesViewModel::toggleFavorite,
+                    onRename = filesViewModel::renameFile
+                ) {
                 GalleryScreen(
                     state = state,
+                    allChannels = allChannels,
+                    onToggleSelection = filesViewModel::toggleSelection,
+                    onClearSelection = filesViewModel::clearSelection,
+                    onBulkDelete = filesViewModel::bulkDelete,
+                    onBulkMove = filesViewModel::bulkMove,
                     onOpenSettings = openSettings,
                     onQueryChange = filesViewModel::onQueryChange,
                     onModeChange = filesViewModel::onModeChange,
@@ -398,6 +421,7 @@ private fun AuthenticatedNavHost(
                     onOpenFile = { file, localFile -> openFile(context, localFile, file.mimeType).getOrThrow() },
                     onRetry = filesViewModel::load
                 )
+                }
             }
         }
         composable(AppRoutes.Files) {

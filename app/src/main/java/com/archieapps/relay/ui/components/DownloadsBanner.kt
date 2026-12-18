@@ -95,7 +95,7 @@ fun DownloadsBanner(modifier: Modifier = Modifier) {
                     },
                     color = colors.cardForeground,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -123,7 +123,7 @@ fun DownloadsBanner(modifier: Modifier = Modifier) {
                     "${(aggregate * 100).roundToInt()}%",
                     color = colors.mutedForeground,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.width(8.dp))
             }
@@ -165,7 +165,7 @@ private fun DownloadRow(item: DownloadItem, onRetry: () -> Unit, onDismiss: () -
                 item.file.name.ifBlank { "Arquivo" },
                 color = colors.cardForeground,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

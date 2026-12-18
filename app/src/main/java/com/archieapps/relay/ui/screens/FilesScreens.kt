@@ -1,5 +1,9 @@
 package com.archieapps.relay.ui.screens
 
+import com.archieapps.relay.ui.model.Channel
+import com.archieapps.relay.ui.components.ConfirmDeleteDialog
+import com.archieapps.relay.ui.components.MoveMessageDialog
+import com.archieapps.relay.ui.components.LocalFileActions
 import com.archieapps.relay.ui.components.ScreenHeader
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -58,6 +62,11 @@ import java.io.File
 @Composable
 fun GalleryScreen(
     state: FilesUiState,
+    allChannels: List<Channel>,
+    onToggleSelection: (String) -> Unit,
+    onClearSelection: () -> Unit,
+    onBulkDelete: () -> Unit,
+    onBulkMove: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onQueryChange: (String) -> Unit,
     onModeChange: (FilesViewMode) -> Unit,
@@ -71,6 +80,12 @@ fun GalleryScreen(
 ) {
     val colors = FlesTheme.colors
     var selectedFile by remember { mutableStateOf<FileItem?>(null) }
+    var bulkMoveOpen by remember { mutableStateOf(false) }
+    var bulkDeleteConfirm by remember { mutableStateOf(false) }
+    val fileActions = LocalFileActions.current
+    val selectionMode = state.selectionMode
+    val selectedIds = state.selectedIds
+    BackHandler(enabled = selectionMode) { onClearSelection() }
 
     val folderGroups = remember(state.files) {
         state.files
@@ -100,6 +115,14 @@ fun GalleryScreen(
     BackHandler(enabled = selectedFolderId != null) { onSelectGalleryFolder(null) }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        if (selectionMode) {
+            SelectionActionBar(
+                count = selectedIds.size,
+                onClose = onClearSelection,
+                onDelete = { bulkDeleteConfirm = true },
+                onMove = { bulkMoveOpen = true }
+            )
+        } else {
         GalleryHeader(
             title = selectedFolderName ?: "Galeria",
             showBack = selectedFolderId != null,
@@ -119,6 +142,7 @@ fun GalleryScreen(
             onGroupModeChange = onGroupModeChange,
             showGroupToggle = selectedFolderId == null,
         )
+        }
 
         val showingFolders = selectedFolderId == null && state.galleryGroupMode == GalleryGroupMode.Folders
 
@@ -135,7 +159,7 @@ fun GalleryScreen(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -154,25 +178,67 @@ fun GalleryScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(drillInFiles, key = { it.id }) {
-                    FileGridCard(file = it, onEnsureLocalFile = onEnsureLocalFile, onClick = { selectedFile = it })
+                items(drillInFiles, key = { it.id }) { file ->
+                    FileGridCard(
+                        file = file,
+                        onEnsureLocalFile = onEnsureLocalFile,
+                        onClick = { if (selectionMode) onToggleSelection(file.id) else selectedFile = file },
+                        onLongClick = { onToggleSelection(file.id) },
+                        selected = selectedIds.contains(file.id),
+                        selectionMode = selectionMode,
+                        onDelete = fileActions?.let { { it.onDelete(file) } },
+                        onMove = fileActions?.let { { it.onMove(file) } },
+                        onToggleFavorite = fileActions?.let { { it.onToggleFavorite(file) } },
+                        onRename = fileActions?.let { { it.onRename(file) } }
+                    )
                 }
             }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 96.dp)
+                contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                items(drillInFiles, key = { it.id }) {
-                    FileListRow(file = it, onClick = { selectedFile = it })
+                items(drillInFiles, key = { it.id }) { file ->
+                    FileListRow(
+                        file = file,
+                        onClick = { if (selectionMode) onToggleSelection(file.id) else selectedFile = file },
+                        onLongClick = { onToggleSelection(file.id) },
+                        selected = selectedIds.contains(file.id),
+                        selectionMode = selectionMode,
+                        onDelete = fileActions?.let { { it.onDelete(file) } },
+                        onMove = fileActions?.let { { it.onMove(file) } },
+                        onToggleFavorite = fileActions?.let { { it.onToggleFavorite(file) } },
+                        onRename = fileActions?.let { { it.onRename(file) } }
+                    )
                 }
             }
         }
     }
+    if (bulkMoveOpen) {
+        val moveChannels = remember(allChannels) { allChannels.filter { !it.isSecure } }
+        MoveMessageDialog(
+            channels = moveChannels,
+            onClose = { bulkMoveOpen = false },
+            onMove = { folderId ->
+                bulkMoveOpen = false
+                onBulkMove(folderId)
+            }
+        )
+    }
+
+    if (bulkDeleteConfirm) {
+        ConfirmDeleteDialog(
+            title = "Excluir arquivos?",
+            message = (if (selectedIds.size == 1) "1 arquivo será excluído." else "${selectedIds.size} arquivos serão excluídos.") + " Esta ação não pode ser desfeita.",
+            onClose = { bulkDeleteConfirm = false },
+            onConfirm = onBulkDelete
+        )
+    }
+
     selectedFile?.let { file ->
         if (file.kind == FileKind.Image || file.kind == FileKind.Video) {
             val mediaList = remember(drillInFiles) {

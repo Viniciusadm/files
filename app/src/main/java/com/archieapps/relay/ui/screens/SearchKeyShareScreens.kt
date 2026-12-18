@@ -113,7 +113,7 @@ fun SearchScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Row {
-                                Text(result.channel.name, modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(result.channel.name, modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                                 Text(formatDate(result.message.createdAt).take(5), color = colors.mutedForeground, fontSize = 12.sp)
                             }
                             Text(result.message.content, color = colors.mutedForeground, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -155,7 +155,7 @@ fun KeyScreen(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Chave de criptografia", color = colors.cardForeground, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Chave de criptografia", color = colors.cardForeground, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                             Text("Sem ela, nada pode ser enviado nem lido.", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp)
                         }
                     }
@@ -168,7 +168,7 @@ fun KeyScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(if (state.configured) Icons.Filled.Check else Icons.Filled.Close, null, modifier = Modifier.size(16.dp), tint = if (state.configured) Color(0xFF16A34A) else colors.destructive)
                                 Spacer(Modifier.width(8.dp))
-                                Text(if (state.configured) "Chave configurada" else "Nenhuma chave neste aparelho", color = if (state.configured) Color(0xFF16A34A) else colors.destructive, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (state.configured) "Chave configurada" else "Nenhuma chave neste aparelho", color = if (state.configured) Color(0xFF16A34A) else colors.destructive, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                             }
                             Text(if (state.configured) "Impressão digital ${state.fingerprint.orEmpty()}" else "Cole a chave do outro aparelho ou gere uma nova.", color = colors.mutedForeground, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                         }
@@ -178,7 +178,7 @@ fun KeyScreen(
                     }
                     if (!state.configured) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Chave em base64", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("Chave em base64", color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             AppInput(state.value, onValueChange, "Cole aqui a chave copiada do outro aparelho", singleLine = false, minHeight = 96.dp)
                         }
                         AppButton("Salvar chave", onClick = onSave, modifier = Modifier.fillMaxWidth())

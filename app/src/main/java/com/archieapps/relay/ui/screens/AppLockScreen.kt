@@ -73,7 +73,7 @@ fun AppLockScreen(
                 "Relay está bloqueado",
                 color = colors.foreground,
                 fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.ExtraBold
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -101,7 +101,7 @@ fun AppLockScreen(
                         contentColor = colors.primaryForeground
                     )
                 ) {
-                    Text("Desbloquear", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Desbloquear", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

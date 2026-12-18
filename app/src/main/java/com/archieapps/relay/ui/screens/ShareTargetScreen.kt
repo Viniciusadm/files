@@ -70,7 +70,7 @@ fun ShareTargetScreen(
                 IconButtonBox(Icons.Filled.Close, onClick = onClose, size = 40.dp, tint = colors.foreground, contentDescription = "Fechar")
                 Spacer(Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Enviar para o Relay", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Enviar para o Relay", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                     Text(state.summary, color = colors.mutedForeground, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -105,7 +105,7 @@ fun ShareTargetScreen(
                 leadingIcon = Icons.Filled.Search,
                 modifier = Modifier.fillMaxWidth().padding(12.dp)
             )
-            Text("ESCOLHA A PASTA", modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+            Text("ESCOLHA A PASTA", modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
             LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                 items(flattenChannelTree(state.channels), key = { it.channel.id }) { item ->
                     FolderListItem(
@@ -141,7 +141,7 @@ fun ShareTargetScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(state.toast, color = colors.primaryForeground, fontWeight = FontWeight.SemiBold)
+                    Text(state.toast, color = colors.primaryForeground, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }

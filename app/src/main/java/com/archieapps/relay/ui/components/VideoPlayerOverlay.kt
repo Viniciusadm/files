@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,16 +94,19 @@ fun VideoPlayerContent(
     controlsVisible: Boolean,
     onToggleControls: () -> Unit,
     onControlsAutoHide: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    autoPlay: Boolean = false,
+    onPlayingChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val reportPlaying by rememberUpdatedState(onPlayingChange)
 
     val player = remember(uri) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(uri))
             prepare()
-            playWhenReady = false
+            playWhenReady = autoPlay
         }
     }
 
@@ -119,7 +123,11 @@ fun VideoPlayerContent(
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
             }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                reportPlaying(playWhenReady && player.playbackState != Player.STATE_ENDED)
+            }
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) reportPlaying(false)
                 isBuffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
                     durationMs = player.duration.takeIf { it > 0 } ?: 0L
@@ -201,7 +209,7 @@ fun VideoPlayerContent(
                         modifier = Modifier.weight(1f),
                         color = Color.White,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -269,7 +277,7 @@ fun VideoPlayerContent(
                         formatVideoDuration(if (scrubbing) scrubPositionMs else positionMs),
                         color = Color.White,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.weight(1f))
                     SpeedChip(
@@ -284,7 +292,7 @@ fun VideoPlayerContent(
                         formatVideoDuration(durationMs),
                         color = Color.White,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -314,7 +322,7 @@ private fun SpeedChip(speed: Float, onClick: () -> Unit) {
             .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 

@@ -150,7 +150,7 @@ fun FilesExplorerScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -178,7 +178,7 @@ fun FilesExplorerScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 items(subfolders, key = { "f-${it.id}" }) { channel ->
@@ -266,7 +266,7 @@ fun FilesExplorerScreen(
 }
 
 @Composable
-private fun SelectionActionBar(
+internal fun SelectionActionBar(
     count: Int,
     onClose: () -> Unit,
     onDelete: () -> Unit,
@@ -288,7 +288,7 @@ private fun SelectionActionBar(
             modifier = Modifier.weight(1f),
             color = colors.foreground,
             fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.ExtraBold
         )
         IconButtonBox(Icons.Filled.DriveFileMove, onClick = onMove, iconSize = 22.dp, contentDescription = "Mover")
         Spacer(Modifier.width(4.dp))
@@ -321,7 +321,7 @@ private fun FolderRow(channel: Channel, onClick: () -> Unit) {
                 channel.name,
                 color = colors.foreground,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

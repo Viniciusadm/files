@@ -176,6 +176,13 @@ class ThreadViewModel(
     fun reorderListItems(messageId: String, orderedIds: List<String>) = mutate { messagesRepository.reorderListItems(messageId, orderedIds) }
     fun retryUpload(messageId: String) = mutate { messagesRepository.retryUpload(messageId) }
     fun cancelUpload(messageId: String) = mutate { messagesRepository.cancelUpload(messageId) }
+    fun deleteAttachment(attachmentId: String) = mutate { messagesRepository.deleteAttachment(attachmentId) }
+    fun moveAttachment(attachmentId: String, targetFolderId: String) = mutate { messagesRepository.moveAttachment(attachmentId, targetFolderId) }
+    fun favoriteAttachment(attachmentId: String) = mutate { messagesRepository.favoriteAttachment(attachmentId) }
+    fun renameAttachment(attachmentId: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isNotBlank()) mutate { messagesRepository.renameAttachment(attachmentId, trimmed) }
+    }
 
     suspend fun downloadToCache(attachment: Attachment): File {
         return messagesRepository.downloadAttachment(attachment)

@@ -1,5 +1,12 @@
 package com.archieapps.relay.ui.components
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -159,58 +166,53 @@ fun FilesToolbar(
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.background)
-            .border(BorderStroke(0.5.dp, colors.border))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         SharedSearchBar(
             query = query,
             onQueryChange = onQueryChange,
             placeholder = "Buscar fotos e vídeos"
         )
-        FilesViewControls(mode = mode, onModeChange = onModeChange, onSortClick = {})
+        if (showGroupToggle) {
+            GalleryModeToggle(mode = galleryGroupMode, onChange = onGroupModeChange, modifier = Modifier.fillMaxWidth())
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = RoundedCornerShape(FlesTheme.radius.full),
-                    color = if (favoritesOnly) Color(0xFFEAB308).withAlpha(0.1f) else Color.Transparent,
-                    border = BorderStroke(1.dp, if (favoritesOnly) Color(0x66EAB308) else colors.border),
-                    modifier = Modifier.clickable(onClick = onFavoritesToggle)
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Filled.Star,
-                            contentDescription = "Favoritos",
-                            modifier = Modifier.size(14.dp),
-                            tint = if (favoritesOnly) Color(0xFFA16207) else colors.mutedForeground
-                        )
-                    }
-                }
-                listOf(FileKind.Image, FileKind.Video).forEach { kind ->
-                    val label = when (kind) {
-                        FileKind.Image -> "Imagens"
-                        FileKind.Video -> "Vídeos"
-                        else -> kindStyle(kind).label + "s"
-                    }
-                    Badge(
-                        label,
-                        active = activeKind == kind,
-                        modifier = Modifier.clickable {
-                            onKindChange(if (activeKind == kind) null else kind)
-                        }
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(if (favoritesOnly) colors.favorite.withAlpha(0.18f) else colors.card)
+                    .clickable(onClickLabel = "Só favoritos", role = Role.Switch, onClick = onFavoritesToggle),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = "Favoritos",
+                    modifier = Modifier.size(18.dp),
+                    tint = if (favoritesOnly) colors.favorite else colors.mutedForeground
+                )
             }
-            if (showGroupToggle) {
-                GalleryModeToggle(mode = galleryGroupMode, onChange = onGroupModeChange)
+            listOf(FileKind.Image, FileKind.Video).forEach { kind ->
+                val label = when (kind) {
+                    FileKind.Image -> "Imagens"
+                    FileKind.Video -> "Vídeos"
+                    else -> kindStyle(kind).label + "s"
+                }
+                Badge(
+                    label,
+                    active = activeKind == kind,
+                    modifier = Modifier.clip(CircleShape).clickable {
+                        onKindChange(if (activeKind == kind) null else kind)
+                    }
+                )
             }
+            Spacer(Modifier.weight(1f))
+            ViewModeToggle(mode = mode, onModeChange = onModeChange)
         }
     }
 }
@@ -222,34 +224,40 @@ fun FilesViewControls(
     onSortClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = FlesTheme.colors
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AppButton("Ordenar", onClick = onSortClick, variant = AppButtonVariant.Outline, leadingIcon = Icons.Filled.Sort)
-        Row(
-            modifier = Modifier
-                .border(1.dp, colors.border, RoundedCornerShape(FlesTheme.radius.lg))
-                .padding(2.dp)
-        ) {
-            IconButtonBox(
-                icon = Icons.Filled.GridView,
-                onClick = { onModeChange(FilesViewMode.Grid) },
-                background = if (mode == FilesViewMode.Grid) colors.secondary else Color.Transparent,
-                size = 32.dp,
-                iconSize = 16.dp,
-                contentDescription = "Ver em grade"
-            )
-            IconButtonBox(
-                icon = Icons.Filled.ViewList,
-                onClick = { onModeChange(FilesViewMode.List) },
-                background = if (mode == FilesViewMode.List) colors.secondary else Color.Transparent,
-                size = 32.dp,
-                iconSize = 16.dp,
-                contentDescription = "Ver em lista"
-            )
+        ViewModeToggle(mode = mode, onModeChange = onModeChange)
+    }
+}
+
+@Composable
+private fun ViewModeToggle(mode: FilesViewMode, onModeChange: (FilesViewMode) -> Unit) {
+    val colors = FlesTheme.colors
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(colors.card)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        listOf(
+            Triple(FilesViewMode.Grid, Icons.Filled.GridView, "Ver em grade"),
+            Triple(FilesViewMode.List, Icons.Filled.ViewList, "Ver em lista")
+        ).forEach { (option, icon, label) ->
+            val on = mode == option
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(if (on) colors.foreground else Color.Transparent)
+                    .clickable(onClickLabel = label, role = Role.RadioButton) { onModeChange(option) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, label, modifier = Modifier.size(18.dp), tint = if (on) colors.background else colors.mutedForeground)
+            }
         }
     }
 }
@@ -367,7 +375,7 @@ fun FileGridCard(
                     shape = RoundedCornerShape(FlesTheme.radius.sm),
                     color = Color.Black.withAlpha(0.65f)
                 ) {
-                    Text(durationLabel, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text(durationLabel, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
             Surface(
@@ -377,7 +385,7 @@ fun FileGridCard(
                 shape = RoundedCornerShape(FlesTheme.radius.md),
                 color = colors.background.withAlpha(0.9f)
             ) {
-                Text(style.label, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), color = colors.foreground, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text(style.label, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), color = colors.foreground, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
             }
             Row(
                 modifier = Modifier
@@ -435,7 +443,7 @@ fun FileGridCard(
             color = colors.foreground,
             fontSize = 13.sp,
             lineHeight = 18.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -456,55 +464,41 @@ fun GalleryModeToggle(
     modifier: Modifier = Modifier
 ) {
     val colors = FlesTheme.colors
-    Row(
+    val options = listOf(GalleryGroupMode.Folders to "Por pasta", GalleryGroupMode.All to "Tudo")
+    val selected = options.indexOfFirst { it.first == mode }.coerceAtLeast(0)
+    BoxWithConstraints(
         modifier = modifier
-            .clip(RoundedCornerShape(FlesTheme.radius.full))
-            .background(colors.muted)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .height(44.dp)
+            .clip(CircleShape)
+            .background(colors.card)
+            .padding(4.dp)
     ) {
-        GalleryModeSegment(
-            label = "Pastas",
-            icon = Icons.Filled.Folder,
-            active = mode == GalleryGroupMode.Folders,
-            onClick = { onChange(GalleryGroupMode.Folders) }
+        val cell = maxWidth / options.size
+        val x by animateDpAsState(cell * selected, spring(dampingRatio = 0.8f, stiffness = 450f), label = "galleryMode")
+        Box(
+            Modifier
+                .offset(x = x)
+                .width(cell)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(colors.foreground)
         )
-        GalleryModeSegment(
-            label = "Todos",
-            icon = Icons.Filled.GridView,
-            active = mode == GalleryGroupMode.All,
-            onClick = { onChange(GalleryGroupMode.All) }
-        )
-    }
-}
-
-@Composable
-private fun GalleryModeSegment(
-    label: String,
-    icon: ImageVector,
-    active: Boolean,
-    onClick: () -> Unit
-) {
-    val colors = FlesTheme.colors
-    val bg = if (active) colors.background else Color.Transparent
-    val fg = if (active) colors.foreground else colors.mutedForeground
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(FlesTheme.radius.full))
-            .background(bg)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, null, modifier = Modifier.size(14.dp), tint = fg)
-        Text(
-            label,
-            color = fg,
-            fontSize = 12.sp,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
-        )
+        Row(Modifier.fillMaxSize()) {
+            options.forEachIndexed { index, (option, label) ->
+                val on = index == selected
+                val fg by animateColorAsState(if (on) colors.background else colors.mutedForeground, label = "galleryModeText")
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .clickable(role = Role.RadioButton) { onChange(option) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
@@ -584,7 +578,7 @@ fun GalleryFolderCard(
                     group.folderName,
                     color = Color.White,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -592,7 +586,7 @@ fun GalleryFolderCard(
                     if (group.count == 1) "1 item" else "${group.count} itens",
                     color = Color.White.withAlpha(0.85f),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
             }
@@ -673,7 +667,7 @@ fun FileListRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(file.name, color = colors.foreground, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(file.name, color = colors.foreground, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${formatBytes(file.size)} · ${formatDate(file.createdAt)}", color = colors.mutedForeground, fontSize = 12.sp, maxLines = 1)
         }
         if (file.isFavorite) {
@@ -708,7 +702,7 @@ fun FileListRow(
 }
 
 @Composable
-private fun FileActionsMenu(
+fun FileActionsMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     isFavorite: Boolean,
@@ -880,7 +874,7 @@ fun FileDetailsDialog(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FileIconBadge(file.kind)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(file.name, color = colors.foreground, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(file.name, color = colors.foreground, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(kindStyle(file.kind).label, color = colors.mutedForeground, fontSize = 12.sp)
                     }
                     IconButtonBox(Icons.Filled.Close, onClick = onClose, size = 34.dp, iconSize = 18.dp, contentDescription = "Fechar")
@@ -1031,7 +1025,7 @@ private fun FilePreviewPanel(
                             shape = RoundedCornerShape(FlesTheme.radius.sm),
                             color = Color.Black.withAlpha(0.65f)
                         ) {
-                            Text(durationLabel, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(durationLabel, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
@@ -1072,7 +1066,7 @@ private fun FilePreviewPanel(
 private fun FileDetailRow(label: String, value: String, error: Boolean = false) {
     val colors = FlesTheme.colors
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, modifier = Modifier.width(78.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(label, modifier = Modifier.width(78.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text(
             value,
             modifier = Modifier.weight(1f),

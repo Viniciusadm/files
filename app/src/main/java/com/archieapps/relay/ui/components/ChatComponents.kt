@@ -1,5 +1,7 @@
 package com.archieapps.relay.ui.components
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -161,14 +163,14 @@ fun ChatHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (onBack != null) IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
+        if (onBack != null) CompositionLocalProvider(LocalHeaderAction provides true) { IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar") }
         FolderAvatar(channel.name, channel.color, size = 32.dp, icon = folderIcon(channel.icon))
         Column(modifier = Modifier.weight(1f)) {
-            Text(channel.name, color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(channel.name, color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("$itemCount ${if (itemCount == 1) "item" else "itens"}", color = colors.mutedForeground, fontSize = 12.sp, maxLines = 1)
         }
         Box {
-            IconButtonBox(Icons.Filled.MoreVert, onClick = { menuOpen = true }, contentDescription = "Mais opções")
+            CompositionLocalProvider(LocalHeaderAction provides true) { IconButtonBox(Icons.Filled.MoreVert, onClick = { menuOpen = true }, iconSize = 22.dp, contentDescription = "Mais opções") }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 DropdownMenuItem(
                     text = { Text("Nova subpasta", color = colors.foreground) },
@@ -260,7 +262,7 @@ fun MessageList(
             item {
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
                     Surface(shape = RoundedCornerShape(FlesTheme.radius.full), color = colors.background, shadowElevation = 1.dp) {
-                        Text(day, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text(day, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -341,6 +343,8 @@ fun MessageBubble(
                         if (message.attachments.isNotEmpty()) {
                             AttachmentGrid(
                                 attachments = message.attachments,
+                                folderId = folderId,
+                                favorite = message.isFavorite,
                                 onRetryUpload = { onRetryUpload(message.id) },
                                 onCancelUpload = { onCancelUpload(message.id) },
                                 onDownload = onDownload
@@ -528,6 +532,8 @@ private fun MenuSeparator() {
 fun AttachmentGrid(
     attachments: List<Attachment>,
     onRetryUpload: () -> Unit,
+    folderId: String = "",
+    favorite: Boolean = false,
     onCancelUpload: () -> Unit,
     onDownload: suspend (Attachment) -> File
 ) {
@@ -556,7 +562,8 @@ fun AttachmentGrid(
                         height = 200.dp,
                         onRetryUpload = onRetryUpload,
                         onCancelUpload = onCancelUpload,
-                        onDownload = onDownload
+                        onDownload = onDownload,
+                        onOpenViewer = { viewerIndex = 0 }
                     )
                 }
             }
@@ -573,7 +580,7 @@ fun AttachmentGrid(
         if (docs.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 docs.forEach { attachment ->
-                    DocumentAttachmentCard(attachment, onRetryUpload, onCancelUpload, onDownload)
+                    DocumentAttachmentCard(attachment, onRetryUpload, onCancelUpload, onDownload, attachment.toViewerFileItem(folderId, favorite))
                 }
             }
         }
@@ -590,7 +597,7 @@ fun AttachmentGrid(
 
     val openIndex = viewerIndex
     if (openIndex != null && media.isNotEmpty()) {
-        val viewerFiles = remember(media) { media.map { it.toViewerFileItem() } }
+        val viewerFiles = remember(media, favorite, folderId) { media.map { it.toViewerFileItem(folderId, favorite) } }
         val byId = remember(media) { media.associateBy { it.id } }
         MediaPagerOverlay(
             files = viewerFiles,
@@ -699,7 +706,7 @@ private fun MediaCell(
                 modifier = Modifier.fillMaxSize().background(Color.Black.withAlpha(0.55f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("+$overlayCount", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text("+$overlayCount", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
         if (attachment.uploadStatus != UploadStatus.Uploaded) {
@@ -741,7 +748,7 @@ private fun MediaAlbumOverlay(
                     "${media.size} ${if (media.size == 1) "item" else "itens"}",
                     color = Color.White,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(start = 8.dp)
                 )
             }
@@ -767,15 +774,15 @@ private fun MediaAlbumOverlay(
     }
 }
 
-private fun Attachment.toViewerFileItem(): FileItem = FileItem(
+private fun Attachment.toViewerFileItem(folderId: String = "", favorite: Boolean = false): FileItem = FileItem(
     id = id,
     name = fileName,
     kind = kind,
     size = size,
-    folderId = "",
+    folderId = folderId,
     folderName = "",
     messageId = messageId,
-    isFavorite = false,
+    isFavorite = favorite,
     createdAt = createdAt,
     url = url,
     mimeType = mimeType,
@@ -795,7 +802,8 @@ private fun VideoThumb(
     height: Dp,
     onRetryUpload: () -> Unit,
     onCancelUpload: () -> Unit,
-    onDownload: suspend (Attachment) -> File
+    onDownload: suspend (Attachment) -> File,
+    onOpenViewer: (() -> Unit)? = null
 ) {
     val colors = FlesTheme.colors
     val scope = rememberCoroutineScope()
@@ -817,6 +825,10 @@ private fun VideoThumb(
             .background(Color.Black)
             .border(BorderStroke(0.5.dp, colors.border), RoundedCornerShape(FlesTheme.radius.lg))
             .clickable(enabled = ready) {
+                if (onOpenViewer != null) {
+                    onOpenViewer()
+                    return@clickable
+                }
                 if (localFile != null) {
                     playerOpen = true
                     return@clickable
@@ -941,7 +953,7 @@ private fun ImageThumb(
 }
 
 @Composable
-private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> Unit, onCancelUpload: () -> Unit, onDownload: suspend (Attachment) -> File) {
+private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> Unit, onCancelUpload: () -> Unit, onDownload: suspend (Attachment) -> File, fileItem: FileItem) {
     val colors = FlesTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -968,7 +980,7 @@ private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> 
             Icon(documentIcon(attachment.kind), null, modifier = Modifier.size(26.dp), tint = colors.primary)
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(attachment.fileName, color = colors.bubbleOwnForeground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(attachment.fileName, color = colors.bubbleOwnForeground, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(formatBytes(attachment.size), color = colors.bubbleOwnForeground.withAlpha(0.65f), fontSize = 11.sp)
             if (attachment.uploadStatus != UploadStatus.Uploaded) {
                 UploadProgressPanel(attachment, onRetryUpload, onCancelUpload)
@@ -996,6 +1008,9 @@ private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> 
         ) {
             if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.primary)
             else Icon(Icons.Filled.Download, null, modifier = Modifier.size(16.dp), tint = colors.primary)
+        }
+        if (LocalFileActions.current != null && attachment.uploadStatus == UploadStatus.Uploaded) {
+            FileMoreButton(file = fileItem, tint = colors.bubbleOwnForeground, size = 36.dp)
         }
     }
 }
@@ -1034,9 +1049,9 @@ private fun UploadProgressPanel(
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${(attachment.uploadProgress * 100).toInt()}% · ${formatBytes(attachment.uploadedBytes).takeIf { attachment.uploadedBytes > 0 } ?: "0 B"} / ${formatBytes(attachment.totalBytes)} · $label", modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (attachment.uploadStatus == UploadStatus.Failed) {
-                Text("Tentar", modifier = Modifier.clickable { onRetry() }.padding(4.dp), color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("Tentar", modifier = Modifier.clickable { onRetry() }.padding(4.dp), color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Text("Cancelar", modifier = Modifier.clickable { onCancel() }.padding(4.dp), color = colors.destructive, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("Cancelar", modifier = Modifier.clickable { onCancel() }.padding(4.dp), color = colors.destructive, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
@@ -1049,7 +1064,7 @@ private fun AttachmentBadge(label: String, background: Color, modifier: Modifier
             .background(background)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
-        Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
@@ -1087,7 +1102,7 @@ fun ListMessageCard(
                 Icon(Icons.AutoMirrored.Filled.ListAlt, null, modifier = Modifier.size(16.dp), tint = colors.primary)
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(message.content.ifBlank { "Lista" }, color = colors.bubbleOwnForeground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(message.content.ifBlank { "Lista" }, color = colors.bubbleOwnForeground, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("$done de $total concluídos", color = colors.bubbleOwnForeground.withAlpha(0.7f), fontSize = 11.sp)
             }
         }
@@ -1415,7 +1430,7 @@ private fun CreateListDialog(onClose: () -> Unit, onCreate: (String, List<String
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ListAlt, null, modifier = Modifier.size(20.dp), tint = colors.primary)
-                    Text("Nova lista", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Nova lista", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Text(
                     "Crie um checklist com vários itens. Você poderá marcar e reordenar depois.",
@@ -1424,10 +1439,10 @@ private fun CreateListDialog(onClose: () -> Unit, onCreate: (String, List<String
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                    Text("Título (opcional)", color = colors.foreground, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("Título (opcional)", color = colors.foreground, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     ListTextInput(value = title, onValueChange = { title = it }, placeholder = "Ex.: Lista de compras", modifier = Modifier.fillMaxWidth())
                 }
-                Text("Itens", color = colors.foreground, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 6.dp))
+                Text("Itens", color = colors.foreground, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
                 Column(
                     modifier = Modifier
                         .heightIn(max = 280.dp)
@@ -1503,7 +1518,7 @@ private fun CreateListDialog(onClose: () -> Unit, onCreate: (String, List<String
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Criar lista", color = colors.primaryForeground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Criar lista", color = colors.primaryForeground, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
