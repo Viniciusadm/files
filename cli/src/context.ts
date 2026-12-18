@@ -101,6 +101,16 @@ export class Context {
     return { folder, message };
   }
 
+  async messageById(reference: string, withFiles = false): Promise<{ folder: Folder; message: Message }> {
+    const { folders, messages } = await this.load();
+    const message = messages.find((item) => item.id === reference.replace(/^#/, ''));
+    if (!message) throw new CliError(`Mensagem "${reference}" não encontrada.`);
+    if (withFiles && message.attachments.length === 0) throw new CliError(`A mensagem "${reference}" não tem arquivos.`);
+    const folder = folders.find((item) => item.id === message.folderId);
+    if (!folder) throw new CliError(`Pasta da mensagem "${reference}" não encontrada.`);
+    return { folder, message };
+  }
+
   async resolveFiles(references: string[], folderReference?: string): Promise<FileItem[]> {
     const { files } = await this.load();
     const folder = folderReference ? await this.requireFolder(folderReference) : null;

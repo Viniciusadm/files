@@ -149,6 +149,11 @@ before(async () => {
       remove(json().ids.map(Number));
       return send(response, 200, null);
     }
+    if (method === 'DELETE' && (match = path.match(/^messages\/(\d+)$/))) {
+      const found = messages.find((message) => message.id === Number(match![1]));
+      if (found) found.deletedAt = timestamp();
+      return send(response, 200, null);
+    }
     return send(response, 404, 'rota inesperada');
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -380,5 +385,63 @@ describe('relay CLI', () => {
     const result = await relay(['send', '.']);
     assert.equal(result.code, 1);
     assert.match(result.stderr, /Use -r/);
+  });
+
+  it('lists notes and files as messages and deletes a whole message', async () => {
+    await writeFile(join(work, 'a.txt'), 'conteúdo');
+    assert.equal((await relay(['note', 'primeira nota'])).code, 0);
+    assert.equal((await relay(['send', 'a.txt', '-m', 'legenda'])).code, 0);
+
+    const listed = await relay(['messages', '--json']);
+    assert.equal(listed.code, 0, listed.stderr);
+    const items = JSON.parse(listed.stdout);
+    assert.deepEqual(items.map((item: { text: string }) => item.text), ['legenda', 'primeira nota']);
+    assert.equal(items[0].files[0].name, 'a.txt');
+    assert.equal(items[0].folder, 'Transferências');
+
+    const removed = await relay(['rm', '--message', String(items[1].id), '--json']);
+    assert.equal(removed.code, 0, removed.stderr);
+    assert.deepEqual(JSON.parse(removed.stdout).messages, [String(items[1].id)]);
+    const after = JSON.parse((await relay(['historico', '--json'])).stdout);
+    assert.equal(after.length, 1);
+  });
+
+  it('emits machine readable progress and errors with --json', async () => {
+    await writeFile(join(work, 'b.bin'), Buffer.alloc(5000, 1));
+    const sent = await relay(['send', 'b.bin', '--json']);
+    assert.equal(sent.code, 0, sent.stderr);
+    const events = sent.stderr.trim().split('\n').map((line) => JSON.parse(line));
+    assert.ok(events.some((item) => item.event === 'progress' && item.name === 'b.bin' && item.total === 5028));
+    assert.equal(events.at(-1).event, 'done');
+
+    const fileId = JSON.parse(sent.stdout)[0].id;
+    const fetched = await relay(['get', `#${fileId}`, '-o', 'saida', '--json']);
+    assert.equal(fetched.code, 0, fetched.stderr);
+    const done = fetched.stderr.trim().split('\n').map((line) => JSON.parse(line)).find((item) => item.event === 'done');
+    assert.equal(done.path, join(work, 'saida', 'b.bin'));
+
+    const failed = await relay(['get', 'nada', '--json']);
+    assert.equal(failed.code, 1);
+    assert.deepEqual(JSON.parse(failed.stderr.split('\n')[0]!), { event: 'error', message: 'Arquivo "nada" não encontrado.' });
+  });
+
+  it('reports status as JSON', async () => {
+    const result = await relay(['status', '--json']);
+    assert.equal(result.code, 0, result.stderr);
+    const status = JSON.parse(result.stdout);
+    assert.equal(status.loggedIn, true);
+    assert.equal(status.key, await key.fingerprint());
+    assert.deepEqual(status.connection, { ok: true, folders: 0 });
+
+    const offline = JSON.parse((await relay(['status', '--json'], { env: { RELAY_TOKEN: undefined } })).stdout);
+    assert.equal(offline.loggedIn, false);
+    assert.equal(offline.connection, null);
+  });
+
+  it('reads the key from stdin', async () => {
+    const env = { RELAY_KEY: undefined };
+    const result = await relay(['key', 'set', '-', '--json'], { env, input: `${key.encoded}\n` });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), { fingerprint: await key.fingerprint() });
   });
 });

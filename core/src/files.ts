@@ -3,6 +3,7 @@ import { base64ToBytes, utf8 } from './base64.ts';
 import { classifyFile, extensionOf, guessMimeType, normalizeKind, type FileKind } from './fileKind.ts';
 import { GCM_OVERHEAD, GcmStreamDecryptor, GcmStreamEncryptor } from './gcmStream.ts';
 import { RelayKey, KeyError, decryptOrNull } from './key.ts';
+import * as wasm from './wasm/index.ts';
 
 export const UPLOAD_CHUNK_SIZE = 2 * 1024 * 1024;
 export const MAX_FILE_BYTES = 1024 * 1024 * 1024 - GCM_OVERHEAD;
@@ -197,15 +198,10 @@ export class RelayService {
     if (!meta.configured || !meta.keySalt || !meta.keyIterations || !meta.keyEnvelope) {
       throw new KeyError('As pastas seguras ainda não foram configuradas no celular.');
     }
-    const material = await crypto.subtle.importKey('raw', utf8(`${this.key.encoded}:${pin}`), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits(
-      { name: 'PBKDF2', hash: 'SHA-256', salt: base64ToBytes(meta.keySalt), iterations: meta.keyIterations },
-      material,
-      256,
-    );
+    const bits = wasm.pbkdf2Sha256(utf8(`${this.key.encoded}:${pin}`), base64ToBytes(meta.keySalt), meta.keyIterations);
     let raw: Uint8Array;
     try {
-      raw = await RelayKey.fromRaw(new Uint8Array(bits)).decryptBytes(meta.keyEnvelope);
+      raw = await RelayKey.fromRaw(bits).decryptBytes(meta.keyEnvelope);
     } catch {
       throw new KeyError('PIN incorreto.');
     }

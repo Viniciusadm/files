@@ -1,7 +1,7 @@
 import type { FileItem, RelayService, UploadSource } from '@relay/core';
 import { open, readdir, rename, rm, stat } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
-import { progressReporter } from './output.ts';
+import { isMachine, progressReporter } from './output.ts';
 
 export async function fileSource(path: string): Promise<UploadSource & { close: () => Promise<void> }> {
   const handle = await open(path, 'r');
@@ -63,14 +63,14 @@ export async function downloadTo(service: RelayService, file: FileItem, isSecure
   const target = await availablePath(directory, safeFileName(file.name, file));
   const partial = `${target}.part`;
   const handle = await open(partial, 'w', 0o644);
-  const progress = quiet ? null : progressReporter(basename(target));
+  const progress = quiet && !isMachine() ? null : progressReporter(basename(target));
   try {
     await service.download(file, isSecure, async (plain) => {
       await handle.write(plain);
     }, { onProgress: progress?.update });
     await handle.close();
     await rename(partial, target);
-    progress?.done();
+    progress?.done(undefined, target);
     return target;
   } catch (error) {
     await handle.close().catch(() => undefined);

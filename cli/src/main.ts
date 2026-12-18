@@ -8,6 +8,7 @@ import {
   logout,
   normalizeBaseUrl,
   type FileItem,
+  type Message,
 } from '@relay/core';
 import { Command, Option } from 'commander';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -16,7 +17,7 @@ import { join, resolve } from 'node:path';
 import { copyFiles, copyImage, copyText, isClipboardImage } from './clipboard.ts';
 import { effective, loadConfig, updateConfig } from './config.ts';
 import { Context, describeError } from './context.ts';
-import { CliError, formatDate, info, printJson, progressReporter, table } from './output.ts';
+import { CliError, event, formatDate, info, isMachine, printJson, progressReporter, table, useMachineProgress } from './output.ts';
 import { notify } from './notify.ts';
 import { ask, readStdin } from './prompt.ts';
 import { createPublicLink } from './share.ts';
@@ -31,6 +32,30 @@ program
   .version('1.0.0')
   .showHelpAfterError();
 
+program.hook('preAction', (_, action) => useMachineProgress(Boolean(action.opts().json)));
+
+function line(value: unknown): void {
+  process.stdout.write(`${JSON.stringify(value)}\n`);
+}
+
+function messageJson(message: Message, folderPath?: string) {
+  return {
+    id: message.id,
+    folderId: message.folderId,
+    folder: folderPath,
+    type: message.type,
+    text: message.text,
+    createdAt: message.createdAt,
+    isFavorite: message.isFavorite,
+    files: message.attachments.map((file) => fileJson(file, folderPath)),
+    listItems: message.listItems.map((item) => ({ text: item.text, checked: item.checked })),
+  };
+}
+
+function byNewest(a: { createdAt: string | null; id: string }, b: { createdAt: string | null; id: string }): number {
+  return (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || Number(b.id) - Number(a.id);
+}
+
 async function sendFolders(paths: string[], options: { to?: string; notify?: boolean; json?: boolean }): Promise<void> {
   const context = await Context.open();
   const parent = options.to ? await context.requireFolder(options.to) : null;
@@ -40,7 +65,8 @@ async function sendFolders(paths: string[], options: { to?: string; notify?: boo
       parent,
       jobs: 4,
       onStep: (done, count, label) => {
-        if (!options.json && (done % 25 === 0 || done === count)) info(`${done}/${count}  ${label}`);
+        if (options.json) event({ event: 'progress', name: label, done, total: count, unit: 'files' });
+        else if (done % 25 === 0 || done === count) info(`${done}/${count}  ${label}`);
       },
     });
     total.sent += result.sent;
@@ -77,13 +103,15 @@ program
   .option('-s, --server <url>', 'endereço da API (ex.: https://manage.seudominio.com)')
   .option('-e, --email <email>', 'e-mail da conta')
   .option('-t, --token <token>', 'usar um token de API já criado (manage_...)')
-  .action(async (options: { server?: string; email?: string; token?: string }) => {
+  .option('--password-stdin', 'ler a senha da entrada padrão')
+  .option('--json', 'saída em JSON')
+  .action(async (options: { server?: string; email?: string; token?: string; passwordStdin?: boolean; json?: boolean }) => {
     const config = await loadConfig();
     const server = normalizeBaseUrl(options.server ?? config.server ?? (await ask('Servidor da API: ')));
     let token = options.token;
     if (!token) {
       const email = options.email ?? (await ask('E-mail: '));
-      const password = await ask('Senha: ', { hidden: true });
+      const password = options.passwordStdin ? (await readStdin()).replace(/\r?\n$/, '') : await ask('Senha: ', { hidden: true });
       const session = await login(server, email, password);
       const sessionApi = new ApiClient({ baseUrl: server, credentials: { kind: 'bearer', token: session.token } });
       const created = await createApiToken(sessionApi, `CLI (${hostname()})`);
@@ -96,53 +124,70 @@ program
       stored.server = server;
       stored.token = token;
     });
+    const hasKey = Boolean(effective(await loadConfig()).key);
+    if (options.json) return printJson({ server, loggedIn: true, hasKey });
     info('✓ Conectado.');
-    if (!effective(await loadConfig()).key) info('Agora configure a chave de criptografia com: relay pair');
+    if (!hasKey) info('Agora configure a chave de criptografia com: relay pair');
   });
 
 program
   .command('logout')
   .description('Remove o token e a chave salvos neste computador.')
-  .action(async () => {
+  .option('--json', 'saída em JSON')
+  .action(async (options: { json?: boolean }) => {
     await updateConfig((config) => {
       delete config.token;
       delete config.key;
     });
+    if (options.json) return printJson({ loggedIn: false });
     info('✓ Token e chave removidos deste computador. Revogue o token no app web se quiser invalidá-lo.');
   });
 
 program
   .command('pair')
   .description('Recebe a chave de criptografia do celular digitando um código no app.')
-  .action(async () => {
+  .option('--json', 'uma linha JSON com o código e outra com a impressão digital ao receber')
+  .action(async (options: { json?: boolean }) => {
     const context = await Context.open({ needsKey: false });
     const request = await PairingRequest.start(context.service.api, `CLI (${hostname()})`);
-    info('\nNo celular, abra o Relay → Ajustes → Conectar computador e digite o código:\n');
-    info(`    ${request.code}\n`);
-    info('Aguardando o celular… (Ctrl+C para cancelar)');
+    if (options.json) {
+      line({ code: request.code, expiresAt: request.expiresAt.toISOString() });
+    } else {
+      info('\nNo celular, abra o Relay → Ajustes → Conectar computador e digite o código:\n');
+      info(`    ${request.code}\n`);
+      info('Aguardando o celular… (Ctrl+C para cancelar)');
+    }
     const abort = new AbortController();
-    process.once('SIGINT', () => {
+    const stop = () => {
       abort.abort();
       void request.cancel().finally(() => process.exit(130));
-    });
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
     const key = await request.waitForKey(abort.signal);
     await updateConfig((config) => {
       config.key = key.encoded;
     });
-    info(`✓ Chave recebida. Impressão digital: ${await key.fingerprint()}`);
+    const fingerprint = await key.fingerprint();
+    if (options.json) line({ fingerprint });
+    else info(`✓ Chave recebida. Impressão digital: ${fingerprint}`);
   });
 
 const keyCommand = program.command('key').description('Gerencia a chave de criptografia local.');
 
 keyCommand
   .command('set [key]')
-  .description('Define a chave colando o valor em base64 (mostrado no app em Ajustes → Chave).')
-  .action(async (value?: string) => {
-    const key = RelayKey.fromBase64(value ?? (await ask('Chave (base64): ', { hidden: true })));
+  .description('Define a chave colando o valor em base64 (mostrado no app em Ajustes → Chave). Use "-" para ler da entrada padrão.')
+  .option('--json', 'saída em JSON')
+  .action(async (value: string | undefined, options: { json?: boolean }) => {
+    const typed = value === '-' ? await readStdin() : value ?? (await ask('Chave (base64): ', { hidden: true }));
+    const key = RelayKey.fromBase64(typed);
     await updateConfig((config) => {
       config.key = key.encoded;
     });
-    info(`✓ Chave salva. Impressão digital: ${await key.fingerprint()}`);
+    const fingerprint = await key.fingerprint();
+    if (options.json) return printJson({ fingerprint });
+    info(`✓ Chave salva. Impressão digital: ${fingerprint}`);
   });
 
 keyCommand
@@ -157,8 +202,22 @@ keyCommand
 program
   .command('status')
   .description('Mostra servidor, conexão e chave configurados.')
-  .action(async () => {
+  .option('--json', 'saída em JSON')
+  .action(async (options: { json?: boolean }) => {
     const settings = effective(await loadConfig());
+    if (options.json) {
+      const fingerprint = settings.key ? await RelayKey.fromBase64(settings.key).fingerprint().catch(() => null) : null;
+      let connection: { ok: boolean; folders?: number; error?: string } | null = null;
+      if (settings.server && settings.token) {
+        try {
+          const context = await Context.open({ needsKey: false });
+          connection = { ok: true, folders: (await context.service.folders()).length };
+        } catch (error) {
+          connection = { ok: false, error: describeError(error) };
+        }
+      }
+      return printJson({ server: settings.server, loggedIn: Boolean(settings.server && settings.token), key: fingerprint, defaultFolder: settings.defaultFolder, connection });
+    }
     info(`Servidor:      ${settings.server ?? '(não configurado)'}`);
     info(`Token:         ${settings.token ? `${settings.token.slice(0, 12)}…` : '(não configurado)'}`);
     info(`Chave:         ${settings.key ? await RelayKey.fromBase64(settings.key).fingerprint() : '(não configurada)'}`);
@@ -241,10 +300,10 @@ program
       const folder = await context.targetFolder(options.to);
       for (const path of files) {
         const source = await fileSource(path);
-        const progress = options.json ? null : progressReporter(source.name);
+        const progress = options.json && !isMachine() ? null : progressReporter(source.name);
         try {
           const message = await context.service.sendFile(folder, source, { onProgress: progress?.update, text: options.message });
-          progress?.done(`→ ${folder.name}`);
+          progress?.done(`→ ${folder.name}`, path);
           names.push(source.name);
           sent.push(...message.attachments.map((file) => fileJson(file, folder.name ?? undefined)));
         } finally {
@@ -271,7 +330,8 @@ program
   .description('Envia um texto (use "-" para ler da entrada padrão).')
   .option('-t, --to <folder>', 'pasta de destino')
   .option('--notify', 'mostrar uma notificação na área de trabalho')
-  .action(async (words: string[], options: { to?: string; notify?: boolean }) => {
+  .option('--json', 'saída em JSON')
+  .action(async (words: string[], options: { to?: string; notify?: boolean; json?: boolean }) => {
     let text = words.join(' ');
     if (!text || text === '-') text = await readStdin();
     if (!text.trim()) throw new CliError('Texto vazio.');
@@ -279,8 +339,9 @@ program
       const context = await Context.open();
       const folder = await context.targetFolder(options.to);
       const note = text.replace(/\n$/, '');
-      await context.service.sendNote(folder, note);
-      info(`✓ Nota enviada → ${folder.name}`);
+      const sent = await context.service.sendNote(folder, note);
+      if (options.json) printJson(messageJson(sent, folder.name ?? undefined));
+      else info(`✓ Nota enviada → ${folder.name}`);
       if (options.notify) await notify('Enviado para o celular', note.length > 120 ? `${note.slice(0, 117)}…` : note);
     });
   });
@@ -378,11 +439,13 @@ program
   .command('copy [folder]')
   .alias('copiar')
   .description('Copia o último item recebido para a área de transferência: texto, imagem ou arquivo.')
+  .option('-i, --id <message>', 'copiar esta mensagem em vez da última')
   .option('--notify', 'mostrar uma notificação na área de trabalho')
-  .action(async (folderReference: string | undefined, options: { notify?: boolean }) => {
+  .option('--json', 'saída em JSON')
+  .action(async (folderReference: string | undefined, options: { id?: string; notify?: boolean; json?: boolean }) => {
     await notifyingFailure('Falha ao copiar', options.notify, async () => {
       const context = await Context.open();
-      const { folder, message } = await context.latestMessage(folderReference);
+      const { folder, message } = options.id ? await context.messageById(options.id) : await context.latestMessage(folderReference);
       let summary: string;
       if (message.attachments.length === 0) {
         await copyText(message.text!);
@@ -398,9 +461,48 @@ program
         else await copyFiles(paths);
         summary = paths.length === 1 ? first!.name ?? 'Arquivo' : `${paths.length} arquivos`;
       }
-      info('✓ Copiado para a área de transferência.');
+      if (options.json) printJson({ copied: summary });
+      else info('✓ Copiado para a área de transferência.');
       if (options.notify) await notify('Copiado do celular', summary, 'edit-copy');
     });
+  });
+
+program
+  .command('messages [folder]')
+  .alias('historico')
+  .description('Lista as mensagens de uma pasta (textos e arquivos), mais recentes primeiro.')
+  .option('-a, --all', 'mensagens de todas as pastas')
+  .option('-n, --limit <n>', 'máximo de mensagens', (value) => Number.parseInt(value, 10))
+  .option('--json', 'saída em JSON')
+  .action(async (folderReference: string | undefined, options: { all?: boolean; limit?: number; json?: boolean }) => {
+    const context = await Context.open();
+    const { folders, messages } = await context.load();
+    let scope = messages;
+    if (!options.all) {
+      const folder = folderReference ? await context.requireFolder(folderReference) : await context.findFolder(context.defaultFolderName);
+      if (!folder) {
+        if (options.json) return printJson([]);
+        return info(`A pasta "${context.defaultFolderName}" ainda não existe.`);
+      }
+      scope = messages.filter((message) => message.folderId === folder.id);
+    }
+    scope = scope
+      .filter((message) => message.attachments.length > 0 || Boolean(message.text?.trim()) || message.listItems.length > 0)
+      .sort(byNewest);
+    if (options.limit && options.limit > 0) scope = scope.slice(0, options.limit);
+    const pathOf = (message: Message) => {
+      const folder = folders.find((item) => item.id === message.folderId);
+      return folder ? context.folderPath(folder, folders) : '';
+    };
+    if (options.json) return printJson(scope.map((message) => messageJson(message, pathOf(message))));
+    if (scope.length === 0) return info('Nenhuma mensagem.');
+    const summary = (message: Message) => {
+      const names = message.attachments.map((file) => file.name ?? '🔒').join(', ');
+      const text = (message.text ?? '').replace(/\s+/g, ' ').trim();
+      const joined = [names, text].filter(Boolean).join(' · ');
+      return joined.length > 80 ? `${joined.slice(0, 79)}…` : joined;
+    };
+    process.stdout.write(`${table(scope.map((message) => [`#${message.id}`, formatDate(message.createdAt), summary(message)]))}\n`);
   });
 
 program
@@ -433,23 +535,27 @@ program
 program
   .command('link [folder]')
   .description('Cria um link público de 5 minutos para o último arquivo recebido e copia o endereço.')
+  .option('-i, --id <message>', 'usar esta mensagem em vez da última')
+  .option('--no-copy', 'não copiar o endereço para a área de transferência')
   .option('--notify', 'mostrar uma notificação na área de trabalho')
-  .action(async (folderReference: string | undefined, options: { notify?: boolean }) => {
+  .option('--json', 'saída em JSON')
+  .action(async (folderReference: string | undefined, options: { id?: string; copy: boolean; notify?: boolean; json?: boolean }) => {
     await notifyingFailure('Falha ao criar o link', options.notify, async () => {
       const context = await Context.open();
-      const { folder, message } = await context.latestMessage(folderReference, true);
+      const { folder, message } = options.id ? await context.messageById(options.id, true) : await context.latestMessage(folderReference, true);
       const directory = await mkdtemp(join(tmpdir(), 'relay-link-'));
       const urls: string[] = [];
       try {
         for (const file of message.attachments) {
-          const path = await downloadTo(context.service, file, folder.isSecure, directory);
+          const path = await downloadTo(context.service, file, folder.isSecure, directory, options.json);
           urls.push((await createPublicLink(context.service.api, path, file.name ?? 'arquivo', file.mimeType)).url);
         }
       } finally {
         await rm(directory, { recursive: true, force: true });
       }
-      await copyText(urls.join('\n'));
-      process.stdout.write(`${urls.join('\n')}\n`);
+      if (options.copy) await copyText(urls.join('\n'));
+      if (options.json) printJson({ urls });
+      else process.stdout.write(`${urls.join('\n')}\n`);
       if (options.notify) {
         const names = urls.length === 1 ? message.attachments[0]!.name ?? 'Arquivo' : `${urls.length} arquivos`;
         await notify('Link copiado, vale 5 minutos', names, 'edit-copy');
@@ -458,24 +564,33 @@ program
   });
 
 program
-  .command('rm <files...>')
-  .description('Apaga arquivos do servidor pelo nome ou #id.')
+  .command('rm [files...]')
+  .description('Apaga arquivos do servidor pelo nome ou #id (ou mensagens inteiras com --message).')
   .option('-f, --folder <folder>', 'procurar só nesta pasta')
-  .action(async (references: string[], options: { folder?: string }) => {
+  .option('-m, --message <ids...>', 'apagar estas mensagens (texto e arquivos)')
+  .option('--json', 'saída em JSON')
+  .action(async (references: string[], options: { folder?: string; message?: string[]; json?: boolean }) => {
+    if (references.length === 0 && !options.message?.length) throw new CliError('Informe arquivos ou --message.');
     const context = await Context.open();
-    const files = await context.resolveFiles(references, options.folder);
-    await context.service.deleteFiles(files.map((file) => file.id));
-    info(`✓ ${files.length} arquivo(s) apagado(s).`);
+    const messages = await Promise.all((options.message ?? []).map(async (id) => (await context.messageById(id)).message));
+    const files = references.length > 0 ? await context.resolveFiles(references, options.folder) : [];
+    if (files.length > 0) await context.service.deleteFiles(files.map((file) => file.id));
+    for (const message of messages) await context.service.deleteMessage(message.id);
+    if (options.json) return printJson({ files: files.map((file) => file.id), messages: messages.map((message) => message.id) });
+    if (files.length > 0) info(`✓ ${files.length} arquivo(s) apagado(s).`);
+    if (messages.length > 0) info(`✓ ${messages.length} mensagem(ns) apagada(s).`);
   });
 
 program
   .command('mkdir <name>')
   .description('Cria uma pasta.')
   .option('-p, --parent <folder>', 'pasta pai')
-  .action(async (name: string, options: { parent?: string }) => {
+  .option('--json', 'saída em JSON')
+  .action(async (name: string, options: { parent?: string; json?: boolean }) => {
     const context = await Context.open();
     const parent = options.parent ? await context.requireFolder(options.parent) : null;
     const folder = await context.service.createFolder(name, { parentId: parent?.id ?? null, isSecure: parent?.isSecure ?? false });
+    if (options.json) return printJson({ id: folder.id, name: folder.name, parentId: folder.parentId, isSecure: folder.isSecure });
     info(`✓ Pasta criada: ${folder.name} (#${folder.id})`);
   });
 
@@ -495,6 +610,7 @@ program
 
 program.parseAsync().catch((error: unknown) => {
   if (error instanceof Error && error.name === 'AbortError') process.exit(130);
+  event({ event: 'error', message: describeError(error) });
   info(`✗ ${describeError(error)}`);
   process.exit(1);
 });

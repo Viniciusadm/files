@@ -1,14 +1,15 @@
 # Relay
 
-Relay keeps files, notes and checklists in folders, end-to-end encrypted, and moves them between your phone and your computer. This repository holds three clients of Manage API, a private Laravel backend that is not published:
+Relay keeps files, notes and checklists in folders, end-to-end encrypted, and moves them between your phone and your computer. This repository holds four clients of Manage API, a private Laravel backend that is not published:
 
 | Client | Folder | What it is for |
 | --- | --- | --- |
 | Android app | [`app/`](app) | The main app: folders, secure folders behind a PIN, chunked uploads up to 1 GB, gallery, video player, share target, offline sync |
 | Web app | [`web/`](web) | Use your files from any computer's browser: drag and drop, paste with Ctrl+V, previews, notes, transfers panel |
 | CLI | [`cli/`](cli) | `relay send`, `relay pull --watch` and friends, for scripts and automation |
+| Desktop app | [`gui/`](gui) | A native window (Rust, egui) to send and fetch files and texts by drag and drop; it drives the CLI |
 
-The web app and the CLI share the encryption and API code in [`core/`](core).
+The web app and the CLI share the API code in [`core/`](core). The cryptography and the pure helpers (envelopes, streaming GCM, pairing, PIN key derivation, file kinds, `formatBytes`) are written in Rust in [`core/rust`](core/rust) and compiled to WebAssembly, so both run the same code.
 
 Other clients of the same backend: [`calendar`](https://github.com/Viniciusadm/calendar), [`exercises`](https://github.com/Viniciusadm/exercises), [`oklo`](https://github.com/Viniciusadm/oklo) and [`finances`](https://github.com/Viniciusadm/finances).
 
@@ -17,7 +18,7 @@ Other clients of the same backend: [`calendar`](https://github.com/Viniciusadm/c
 Folder names, notes, checklist items, file names and file contents are encrypted on the device with AES-256-GCM before they are sent. The server only stores ciphertext.
 
 - The 256-bit key is created on the phone and never goes to the server in the clear.
-- Files are stored as `IV (12 bytes) + ciphertext + tag (16 bytes)`. The web app encrypts and decrypts this format in streaming, with WebCrypto AES-CTR plus an incremental GHASH, so large files never sit whole in memory before being sent.
+- Files are stored as `IV (12 bytes) + ciphertext + tag (16 bytes)`. The web app and the CLI encrypt and decrypt this format in streaming (AES-CTR plus an incremental GHASH, in the Rust core compiled to WebAssembly), so large files never sit whole in memory before being sent.
 - Secure folders use a second key, wrapped with PBKDF2-SHA256 (200,000 iterations) over `globalKey:PIN`. The web app unlocks them with the same PIN; the CLI reads it from `RELAY_PIN`.
 
 ### Bringing the key to a computer
@@ -61,6 +62,15 @@ npm test          # core (crypto interop with Node's AES-GCM) and the rest
 npm run build     # web/dist and cli/dist
 ```
 
+The WebAssembly build of the Rust core is committed in `core/src/wasm`, so the commands above do not need Rust. After changing `core/rust`, regenerate it with Rust, the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` at the same version as the `wasm-bindgen` crate:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130
+cargo test -p relay-core
+npm run wasm --workspace core   # writes core/src/wasm/{relay_core.js,relay_core.d.ts,bytes.ts}
+```
+
 ### Web app
 
 ```bash
@@ -95,14 +105,31 @@ relay pair                                 # type the code on the phone
 | `relay link [folder] [--notify]` | Uploads an **unencrypted** copy of the last received file and copies a public link that lasts 5 minutes |
 | `relay get <name or #id…>` / `relay get --latest 3` | Downloads specific files |
 | `relay ls [folder] [--all]`, `relay folders` | Lists files and folders |
-| `relay rm`, `relay mkdir`, `relay status`, `relay key show` | Housekeeping |
+| `relay messages [folder] [--all] [-n N]` | Lists notes and files together, newest first (`historico`) |
+| `relay rm <name or #id…>` / `relay rm --message <id…>` | Deletes files, or whole messages (text and files) |
+| `relay mkdir`, `relay status`, `relay key show`, `relay key set -` (key from stdin) | Housekeeping |
 | `relay config --default-folder <name>` | Changes the folder used when none is given |
 
 On a Linux desktop with Nemo, `cli/desktop/install.sh` installs the `relay` command in `~/.local/bin` and an "Enviar para o celular" entry in the right-click menu: files go to the default folder, folders are recreated with their subfolders (`send -k`), and the output goes to `~/.cache/relay/nemo.log`. The script installs the npm dependencies when they are missing. It also installs a Chrome/Chromium extension (load `~/.local/share/relay/chrome` with "Load unpacked" in `chrome://extensions`) and its native messaging host: right-click an image, video, audio, link, selected text or the page to send it to the phone. Media is fetched with the browser's cookies and sent as a file, links and text go as notes, and the log is `~/.cache/relay/chrome.log`. Nothing runs in the background: it prints the `pull`, `copy` and `link` commands to bind to keyboard shortcuts, reading from the **Para o PC** folder so the computer does not download what it has just sent. After `relay login` and `relay pair`, run `relay mkdir "Para o PC"`. `RELAY_INBOX` and `RELAY_OUTPUT` change the two folders used in those commands.
 
-Every listing command takes `--json`. For scripts and CI, the environment variables `RELAY_SERVER`, `RELAY_TOKEN`, `RELAY_KEY`, `RELAY_PIN`, `RELAY_FOLDER` and `RELAY_CONFIG_DIR` override the saved config (`~/.config/relay/config.json`, mode 600).
+Every command takes `--json`. With `--json` (or `RELAY_PROGRESS=json`) progress and errors go to stderr as one JSON object per line: `{"event":"progress","name","done","total"}`, `{"event":"done","name","path"}` and `{"event":"error","message"}`. `relay pair --json` prints `{"code","expiresAt"}` as soon as the code exists and `{"fingerprint"}` when the key arrives; SIGTERM cancels it. `relay login --password-stdin` reads the password from stdin, and `copy` and `link` take `--id <message>` to act on a given message instead of the latest one. For scripts and CI, the environment variables `RELAY_SERVER`, `RELAY_TOKEN`, `RELAY_KEY`, `RELAY_PIN`, `RELAY_FOLDER` and `RELAY_CONFIG_DIR` override the saved config (`~/.config/relay/config.json`, mode 600).
 
 Folders are matched by name (accents and case ignored), by path (`Work/Invoices`) or by `#id`.
+
+## Desktop app
+
+`gui/` is a native app in Rust ([egui](https://github.com/emilk/egui)) that runs the `relay` command for every action and reads its `--json` output, so it uses the same config, key and token as the CLI. It looks for `RELAY_BIN`, then `relay` in the `PATH`, then `~/.local/bin/relay` (a `.mjs` path runs with `node`).
+
+- Signs in (e-mail and password, or an API token) and pairs with the phone by showing the code, or by pasting the key.
+- Drop files or folders anywhere on the window, or pick them, add an optional text and send with **Enviar** or Ctrl+Enter. Folders keep their subfolders (`send -k`); text alone becomes a note.
+- Lists the selected folder's notes and files with search; each item can be downloaded, opened, copied (text or file), turned into a 5-minute public link or deleted. **Receber novos** runs `pull` into the downloads folder.
+- Transfers panel with progress and speed, folder tree, new folders, secure folders unlocked with the PIN (kept in memory only), light or dark theme, refresh every 20 seconds.
+
+```bash
+cargo run --release -p relay-desktop
+```
+
+`cli/desktop/install.sh` also builds it, installs `~/.local/bin/relay-desktop` and adds **Relay** to the applications menu when `cargo` is available. Its own settings (downloads folder, theme) live in `~/.config/relay/desktop.json`.
 
 ## API contract
 

@@ -80,6 +80,28 @@ for browser in google-chrome google-chrome-beta google-chrome-unstable chromium 
 EOF
 done
 
+if command -v cargo >/dev/null 2>&1; then
+  root="$(cd "$cli/.." && pwd)"
+  cargo build --release -p relay-desktop --manifest-path "$root/Cargo.toml"
+  install -m 755 "$root/target/release/relay-desktop" "$HOME/.local/bin/relay-desktop"
+  mkdir -p "$HOME/.local/share/icons/hicolor/256x256/apps" "$HOME/.local/share/applications"
+  install -m 644 "$root/gui/assets/icon.png" "$HOME/.local/share/icons/hicolor/256x256/apps/relay-desktop.png"
+  cat > "$HOME/.local/share/applications/relay-desktop.desktop" <<EOF2
+[Desktop Entry]
+Type=Application
+Name=Relay
+Comment=Envia e recebe arquivos e textos do celular
+Exec=env RELAY_BIN=$command $HOME/.local/bin/relay-desktop
+Icon=relay-desktop
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+StartupWMClass=relay-desktop
+EOF2
+  echo "App Relay instalado no menu (relay-desktop)."
+else
+  echo "Instale o Rust (cargo) para compilar também o app gráfico relay-desktop."
+fi
+
 echo "Menu do Nemo: \"Enviar para o celular\" (log em $log)"
 echo "Chrome: em chrome://extensions ative o modo do desenvolvedor e use \"Carregar sem compactação\" em $extension"
 echo "Instalado. Pasta de recebimento: $output"

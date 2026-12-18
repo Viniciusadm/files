@@ -17,3 +17,5 @@ local.properties
 node_modules
 dist
 *.tsbuildinfo
+
+/target

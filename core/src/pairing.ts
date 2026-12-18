@@ -1,10 +1,9 @@
 import type { ApiClient } from './api.ts';
 import { ApiError } from './api.ts';
 import { base64ToBytes, bytesToBase64, fromUtf8, utf8 } from './base64.ts';
-import { RelayKey, KeyError } from './key.ts';
+import { RelayKey, KeyError, keyErrors } from './key.ts';
+import * as wasm from './wasm/index.ts';
 
-const CURVE = { name: 'ECDH', namedCurve: 'P-256' } as const;
-const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const POLL_INTERVAL_MS = 2000;
 
 export interface PairingInfo {
@@ -17,33 +16,16 @@ export interface PairingInfo {
   response?: { publicKey: string; iv: string; ciphertext: string } | null;
 }
 
-export async function pairingCode(publicKey: Uint8Array<ArrayBuffer>): Promise<string> {
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', publicKey));
-  let bits = 0;
-  let value = 0;
-  let code = '';
-  for (const byte of hash) {
-    value = (value << 8) | byte;
-    bits += 8;
-    while (bits >= 5 && code.length < 10) {
-      code += CROCKFORD[(value >>> (bits - 5)) & 31];
-      bits -= 5;
-    }
-    value &= (1 << bits) - 1;
-    if (code.length >= 10) break;
-  }
-  return `${code.slice(0, 5)}-${code.slice(5)}`;
+export async function pairingCode(publicKey: Uint8Array): Promise<string> {
+  return wasm.pairingCode(publicKey);
 }
 
 export function normalizePairingCode(value: string): string {
-  const clean = value.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
-  return clean.length === 10 ? `${clean.slice(0, 5)}-${clean.slice(5)}` : clean;
+  return wasm.normalizePairingCode(value);
 }
 
-async function sharedAesKey(privateKey: CryptoKey, peerPublicKey: Uint8Array<ArrayBuffer>): Promise<RelayKey> {
-  const peer = await crypto.subtle.importKey('raw', peerPublicKey, CURVE, false, []);
-  const secret = await crypto.subtle.deriveBits({ name: 'ECDH', public: peer }, privateKey, 256);
-  return RelayKey.fromRaw(new Uint8Array(await crypto.subtle.digest('SHA-256', secret)));
+function sharedAesKey(pair: wasm.PairingKeyPair, peerPublicKey: Uint8Array): RelayKey {
+  return RelayKey.fromRaw(keyErrors(() => pair.sharedKey(peerPublicKey)));
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -60,20 +42,20 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 export class PairingRequest {
   private constructor(
     private readonly api: ApiClient,
-    private readonly privateKey: CryptoKey,
+    private readonly pair: wasm.PairingKeyPair,
     readonly id: string,
     readonly code: string,
     readonly expiresAt: Date,
   ) {}
 
   static async start(api: ApiClient, deviceName: string): Promise<PairingRequest> {
-    const pair = await crypto.subtle.generateKey(CURVE, false, ['deriveBits']);
-    const publicKey = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+    const pair = new wasm.PairingKeyPair();
+    const publicKey = pair.publicKey();
     const info = await api.post<PairingInfo>('files/pairings', {
       publicKey: bytesToBase64(publicKey),
       deviceName: deviceName.slice(0, 80),
     });
-    return new PairingRequest(api, pair.privateKey, info.id, await pairingCode(publicKey), new Date(info.expiresAt));
+    return new PairingRequest(api, pair, info.id, await pairingCode(publicKey), new Date(info.expiresAt));
   }
 
   async waitForKey(signal?: AbortSignal): Promise<RelayKey> {
@@ -87,7 +69,7 @@ export class PairingRequest {
         throw error;
       }
       if (info.status === 'approved' && info.response) {
-        const shared = await sharedAesKey(this.privateKey, base64ToBytes(info.response.publicKey));
+        const shared = sharedAesKey(this.pair, base64ToBytes(info.response.publicKey));
         const envelope = JSON.stringify({ version: 1, algorithm: 'AES-256-GCM', iv: info.response.iv, ciphertext: info.response.ciphertext });
         return RelayKey.fromBase64(fromUtf8(await shared.decryptBytes(envelope)));
       }
@@ -106,11 +88,11 @@ export async function approvePairing(api: ApiClient, key: RelayKey, typedCode: s
   if ((await pairingCode(desktopKey)) !== normalizePairingCode(typedCode)) {
     throw new KeyError('O código não confere com o pedido pendente.');
   }
-  const pair = await crypto.subtle.generateKey(CURVE, true, ['deriveBits']);
-  const shared = await sharedAesKey(pair.privateKey, desktopKey);
+  const pair = new wasm.PairingKeyPair();
+  const shared = sharedAesKey(pair, desktopKey);
   const envelope = JSON.parse(await shared.encryptBytes(utf8(key.encoded))) as { iv: string; ciphertext: string };
   await api.post(`files/pairings/${pending.id}/approve`, {
-    publicKey: bytesToBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))),
+    publicKey: bytesToBase64(pair.publicKey()),
     iv: envelope.iv,
     ciphertext: envelope.ciphertext,
   });

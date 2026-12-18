@@ -3,6 +3,19 @@ import { formatBytes, type TransferProgress } from '@relay/core';
 export class CliError extends Error {}
 
 const interactive = Boolean(process.stderr.isTTY);
+let machine = process.env.RELAY_PROGRESS === 'json';
+
+export function useMachineProgress(enabled: boolean | undefined): void {
+  if (enabled) machine = true;
+}
+
+export function isMachine(): boolean {
+  return machine;
+}
+
+export function event(value: Record<string, unknown>): void {
+  if (machine) process.stderr.write(`${JSON.stringify(value)}\n`);
+}
 
 export function info(message: string): void {
   process.stderr.write(`${message}\n`);
@@ -12,9 +25,20 @@ export function printJson(value: unknown): void {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
 }
 
-export function progressReporter(label: string): { update: (progress: TransferProgress) => void; done: (suffix?: string) => void } {
+export function progressReporter(label: string): { update: (progress: TransferProgress) => void; done: (suffix?: string, path?: string) => void } {
   let last = 0;
   const started = Date.now();
+  if (machine) {
+    return {
+      update: (progress) => {
+        const now = Date.now();
+        if (now - last < 100 && progress.done < progress.total) return;
+        last = now;
+        event({ event: 'progress', name: label, done: progress.done, total: progress.total });
+      },
+      done: (_suffix, path) => event({ event: 'done', name: label, path: path ?? null }),
+    };
+  }
   const render = (progress: TransferProgress, force = false) => {
     const now = Date.now();
     if (!interactive || (!force && now - last < 120)) return;
