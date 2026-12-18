@@ -270,14 +270,19 @@ program
   .alias('nota')
   .description('Envia um texto (use "-" para ler da entrada padrão).')
   .option('-t, --to <folder>', 'pasta de destino')
-  .action(async (words: string[], options: { to?: string }) => {
+  .option('--notify', 'mostrar uma notificação na área de trabalho')
+  .action(async (words: string[], options: { to?: string; notify?: boolean }) => {
     let text = words.join(' ');
     if (!text || text === '-') text = await readStdin();
     if (!text.trim()) throw new CliError('Texto vazio.');
-    const context = await Context.open();
-    const folder = await context.targetFolder(options.to);
-    await context.service.sendNote(folder, text.replace(/\n$/, ''));
-    info(`✓ Nota enviada → ${folder.name}`);
+    await notifyingFailure('Falha ao enviar para o celular', options.notify, async () => {
+      const context = await Context.open();
+      const folder = await context.targetFolder(options.to);
+      const note = text.replace(/\n$/, '');
+      await context.service.sendNote(folder, note);
+      info(`✓ Nota enviada → ${folder.name}`);
+      if (options.notify) await notify('Enviado para o celular', note.length > 120 ? `${note.slice(0, 117)}…` : note);
+    });
   });
 
 program

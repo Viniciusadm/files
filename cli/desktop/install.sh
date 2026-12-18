@@ -11,6 +11,9 @@ command="$HOME/.local/bin/relay"
 actions="$HOME/.local/share/nemo/actions"
 sender="$library/nemo-send"
 log="${XDG_CACHE_HOME:-$HOME/.cache}/relay/nemo.log"
+host="$library/chrome-host"
+extension="$library/chrome"
+extension_id="fapmbpdngejedcofanfdedcmgfpndiog"
 
 [ -d "$cli/../node_modules/esbuild" ] || npm ci --prefix "$cli/.."
 npm run build --prefix "$cli"
@@ -53,7 +56,32 @@ Quote=double
 Terminal=false
 EOF
 
+install -m 644 "$cli/desktop/chrome-host.mjs" "$library/chrome-host.mjs"
+cat > "$host" <<EOF
+#!/bin/sh
+RELAY_BIN="$command" RELAY_LOG="$(dirname "$log")/chrome.log" exec "$node" "$library/chrome-host.mjs"
+EOF
+chmod 755 "$host"
+
+rm -rf "$extension"
+cp -r "$cli/desktop/chrome" "$extension"
+
+for browser in google-chrome google-chrome-beta google-chrome-unstable chromium BraveSoftware/Brave-Browser; do
+  [ -d "$HOME/.config/$browser" ] || continue
+  mkdir -p "$HOME/.config/$browser/NativeMessagingHosts"
+  cat > "$HOME/.config/$browser/NativeMessagingHosts/com.relay.send.json" <<EOF
+{
+  "name": "com.relay.send",
+  "description": "Relay",
+  "path": "$host",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://$extension_id/"]
+}
+EOF
+done
+
 echo "Menu do Nemo: \"Enviar para o celular\" (log em $log)"
+echo "Chrome: em chrome://extensions ative o modo do desenvolvedor e use \"Carregar sem compactação\" em $extension"
 echo "Instalado. Pasta de recebimento: $output"
 echo "Depois de relay login e relay pair: $command mkdir \"$folder\""
 echo "Comandos para atalhos de teclado:"
