@@ -1,5 +1,6 @@
 package com.archieapps.relay.share
 
+import com.archieapps.relay.ui.model.shareDestinations
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.archieapps.relay.data.repository.ChannelsRepository
@@ -90,7 +91,7 @@ class ShareTargetViewModel(
                 } else {
                     emptyList()
                 }
-                (normal + secure).filter { it.name.contains(query, ignoreCase = true) }
+                shareDestinations(normal + secure, query)
             }.onSuccess { channels ->
                 _state.update { it.copy(channels = channels, loading = false) }
             }.onFailure { error ->

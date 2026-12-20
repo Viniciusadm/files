@@ -1,5 +1,6 @@
 package com.archieapps.relay.ui.components
 
+import com.archieapps.relay.ui.model.hiddenFolderIds
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -149,7 +150,9 @@ fun ChatHeader(
     onBack: (() -> Unit)? = null,
     onCreateSubfolderClick: () -> Unit = {},
     onRenameClick: () -> Unit = {},
-    onDeleteClick: () -> Unit = {}
+    onDeleteClick: () -> Unit = {},
+    hidden: Boolean = false,
+    onToggleHidden: (() -> Unit)? = null
 ) {
     val colors = FlesTheme.colors
     var menuOpen by remember { mutableStateOf(false) }
@@ -188,6 +191,12 @@ fun ChatHeader(
                         onRenameClick()
                     }
                 )
+                if (onToggleHidden != null) {
+                    ToggleHiddenMenuItem(hidden) {
+                        menuOpen = false
+                        onToggleHidden()
+                    }
+                }
                 DropdownMenuItem(
                     text = { Text("Excluir pasta", color = colors.destructive) },
                     leadingIcon = { Icon(Icons.Filled.Delete, null, tint = colors.destructive) },
@@ -1593,13 +1602,15 @@ private fun CreateListDialog(onClose: () -> Unit, onCreate: (String, List<String
 
 @Composable
 fun MoveMessageDialog(channels: List<Channel>, onClose: () -> Unit, onMove: (String) -> Unit) {
+    val hiddenIds = remember(channels) { hiddenFolderIds(channels) }
+    val ordered = remember(channels, hiddenIds) { channels.sortedBy { it.id in hiddenIds } }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Mover para") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (channels.isEmpty()) Text("Nenhuma outra pasta disponível.")
-                channels.forEach { channel -> FolderListItem(channel = channel, active = false, onClick = { onMove(channel.id) }) }
+                ordered.forEach { channel -> FolderListItem(channel = channel, active = false, onClick = { onMove(channel.id) }, subtitle = if (channel.id in hiddenIds) "Oculta" else null) }
             }
         },
         confirmButton = {},

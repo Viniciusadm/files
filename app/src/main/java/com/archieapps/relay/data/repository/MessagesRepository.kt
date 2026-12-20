@@ -1,5 +1,6 @@
 package com.archieapps.relay.data.repository
 
+import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.data.local.db.AttachmentDao
 import com.archieapps.relay.data.local.db.AttachmentEntity
 import com.archieapps.relay.data.local.db.ListItemDao
@@ -157,7 +158,8 @@ class MessagesRepository(
         val term = query.trim()
         if (term.length < 2) return emptyList()
         val channels = channelsRepository.getChannels()
-        return channels.flatMap { channel ->
+        val hiddenIds = hiddenFolderIds(channels)
+        return channels.filter { it.id !in hiddenIds }.flatMap { channel ->
             getMessages(channel.id).mapNotNull { message ->
                 if (message.content.contains(term, ignoreCase = true) || channel.name.contains(term, ignoreCase = true)) {
                     SearchResult(channel, message)
@@ -759,6 +761,7 @@ class MessagesRepository(
         if (remote.folderIsSecure == true) return null
         if (parseRemoteDate(remote.createdAt) < nowMs() - ARRIVAL_MAX_AGE_MS) return null
         val folder = channelsRepository.getChannel(folderLocalId)?.takeIf { !it.isSecure } ?: return null
+        if (channelsRepository.isInHiddenTree(folderLocalId)) return null
         val files = remote.attachments.orEmpty().map { cryptoRepository.tryDecryptString(it.fileName) }
         return Arrival(folderLocalId, folder.name, files, cryptoRepository.tryDecryptString(remote.content))
     }

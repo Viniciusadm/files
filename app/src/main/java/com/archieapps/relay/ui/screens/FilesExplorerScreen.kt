@@ -1,5 +1,6 @@
 package com.archieapps.relay.ui.screens
 
+import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.ui.components.ScreenHeader
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -101,8 +102,11 @@ fun FilesExplorerScreen(
     val isRoot = currentFolderId == null
     val query = state.query.trim()
     val subfolders = remember(allChannels, currentFolderId, query) {
+        val hiddenIds = hiddenFolderIds(allChannels)
+        val insideHidden = currentFolderId in hiddenIds
         allChannels
             .filter { it.parentId == currentFolderId }
+            .filter { insideHidden || it.id !in hiddenIds }
             .filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) }
             .sortedBy { it.name.lowercase() }
     }

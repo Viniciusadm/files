@@ -1,5 +1,8 @@
 package com.archieapps.relay.ui.screens
 
+import com.archieapps.relay.ui.components.HiddenFoldersRow
+import com.archieapps.relay.ui.model.canToggleHidden
+import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.ui.components.ScreenHeader
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -71,6 +74,8 @@ fun MessagesScreen(
     onCreateSubfolder: (String, String, String, String, Boolean) -> Unit = { _, _, _, _, _ -> },
     secureEnabled: Boolean = false,
     onCreateChannel: (String, String, String, Boolean) -> Unit = { _, _, _, _ -> },
+    onToggleHidden: (Channel) -> Unit = {},
+    onOpenHidden: () -> Unit = {},
     onRetry: () -> Unit = {}
 ) {
     val colors = FlesTheme.colors
@@ -100,19 +105,29 @@ fun MessagesScreen(
             }
             UiState.Empty -> EmptyState(title = "Nenhuma pasta ainda", description = "Crie uma pasta para guardar notas, listas e arquivos.", icon = Icons.Filled.FolderOpen, modifier = Modifier.fillMaxSize(), actionLabel = "Nova pasta", onAction = { createOpen = true })
             is UiState.Error -> EmptyState(title = "Erro ao carregar", description = state.message, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
-            is UiState.Success -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 24.dp)
-            ) {
-                renderChannelNodes(
-                    nodes = buildChannelTree(state.data),
-                    depth = 0,
-                    expandedMap = expandedMap,
-                    onThreadClick = onThreadClick,
-                    onCreateSubfolderRequest = { subfolderTarget = it },
-                    onRenameRequest = { renameTarget = it },
-                    onDeleteRequest = { deleteTarget = it }
-                )
+            is UiState.Success -> {
+                val hiddenIds = remember(state.data) { hiddenFolderIds(state.data) }
+                val visibleNodes = remember(state.data, hiddenIds) { buildChannelTree(state.data.filter { it.id !in hiddenIds }) }
+                val hiddenCount = remember(state.data, hiddenIds) { buildChannelTree(state.data.filter { it.id in hiddenIds }).size }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 24.dp)
+                ) {
+                    renderChannelNodes(
+                        nodes = visibleNodes,
+                        depth = 0,
+                        expandedMap = expandedMap,
+                        onThreadClick = onThreadClick,
+                        onCreateSubfolderRequest = { subfolderTarget = it },
+                        onRenameRequest = { renameTarget = it },
+                        onDeleteRequest = { deleteTarget = it },
+                        canToggleHidden = { canToggleHidden(it, hiddenIds) },
+                        onToggleHiddenRequest = onToggleHidden
+                    )
+                    if (hiddenCount > 0) {
+                        item(key = "hidden-folders") { HiddenFoldersRow(count = hiddenCount, onClick = onOpenHidden) }
+                    }
+                }
             }
         }
     }
@@ -187,7 +202,9 @@ fun ThreadScreen(
     onRetryUpload: (String) -> Unit,
     onCancelUpload: (String) -> Unit,
     onDownload: suspend (Attachment) -> File,
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    hidden: Boolean = false,
+    onToggleHidden: (() -> Unit)? = null
 ) {
     var createSubfolderOpen by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
@@ -206,7 +223,9 @@ fun ThreadScreen(
                         onBack = onBack,
                         onCreateSubfolderClick = { createSubfolderOpen = true },
                         onRenameClick = { renameOpen = true },
-                        onDeleteClick = onDeleteThread
+                        onDeleteClick = onDeleteThread,
+                        hidden = hidden,
+                        onToggleHidden = onToggleHidden
                     )
                     Box(modifier = Modifier.weight(1f)) {
                         MessageList(
@@ -271,14 +290,17 @@ fun ThreadScreen(
     }
 }
 
-private fun LazyListScope.renderChannelNodes(
+internal fun LazyListScope.renderChannelNodes(
     nodes: List<ChannelTreeNode>,
     depth: Int,
     expandedMap: SnapshotStateMap<String, Boolean>,
     onThreadClick: (String) -> Unit,
-    onCreateSubfolderRequest: (Channel) -> Unit,
-    onRenameRequest: (Channel) -> Unit,
-    onDeleteRequest: (Channel) -> Unit
+    onCreateSubfolderRequest: ((Channel) -> Unit)? = null,
+    onRenameRequest: ((Channel) -> Unit)? = null,
+    onDeleteRequest: ((Channel) -> Unit)? = null,
+    canToggleHidden: (Channel) -> Boolean = { false },
+    onToggleHiddenRequest: (Channel) -> Unit = {},
+    onOpenFilesRequest: ((Channel) -> Unit)? = null
 ) {
     nodes.forEach { node ->
         val id = node.channel.id
@@ -296,13 +318,15 @@ private fun LazyListScope.renderChannelNodes(
                     expandedMap[id] = !(expandedMap[id] ?: false)
                 }) else null,
                 onClick = { onThreadClick(id) },
-                onCreateSubfolder = { onCreateSubfolderRequest(node.channel) },
-                onRename = { onRenameRequest(node.channel) },
-                onDelete = { onDeleteRequest(node.channel) }
+                onCreateSubfolder = onCreateSubfolderRequest?.let { { it(node.channel) } },
+                onRename = onRenameRequest?.let { { it(node.channel) } },
+                onDelete = onDeleteRequest?.let { { it(node.channel) } },
+                onOpenFiles = onOpenFilesRequest?.let { { it(node.channel) } },
+                onToggleHidden = if (canToggleHidden(node.channel)) ({ onToggleHiddenRequest(node.channel) }) else null
             )
         }
         if (hasChildren && isExpanded) {
-            renderChannelNodes(node.children, depth + 1, expandedMap, onThreadClick, onCreateSubfolderRequest, onRenameRequest, onDeleteRequest)
+            renderChannelNodes(node.children, depth + 1, expandedMap, onThreadClick, onCreateSubfolderRequest, onRenameRequest, onDeleteRequest, canToggleHidden, onToggleHiddenRequest, onOpenFilesRequest)
         }
     }
 }

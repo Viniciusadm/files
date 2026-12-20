@@ -68,6 +68,14 @@ class MessagesViewModel(private val channelsRepository: ChannelsRepository) : Vi
         }
     }
 
+    fun setHidden(id: String, hidden: Boolean) {
+        viewModelScope.launch {
+            runCatching { channelsRepository.setHidden(id, hidden) }
+                .onSuccess { _notice.value = if (hidden) "Pasta oculta. Ela fica em Ocultas, no fim de Pastas." else "A pasta voltou para Pastas e Galeria." }
+                .onFailure { _notice.value = it.userMessage() }
+        }
+    }
+
     fun deleteChannel(id: String, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             runCatching { channelsRepository.deleteChannel(id) }

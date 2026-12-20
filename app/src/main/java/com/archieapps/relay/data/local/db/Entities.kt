@@ -39,6 +39,7 @@ data class ChannelEntity(
     val icon: String?,
     val color: String?,
     val isSecure: Boolean,
+    val isHidden: Boolean = false,
     val parentLocalId: String?,
     val lastMessagePreview: String?,
     val syncStatus: String,

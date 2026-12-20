@@ -256,7 +256,8 @@ data class RemoteChannel(
     val parentId: String? = null,
     val icon: String?,
     val color: String?,
-    val isSecure: Boolean? = null
+    val isSecure: Boolean? = null,
+    val isHidden: Boolean? = null
 )
 
 data class RemoteListItem(
@@ -330,7 +331,8 @@ data class CreateFolderRequest(
     val parentId: String?,
     val icon: String,
     val color: String,
-    val isSecure: Boolean = false
+    val isSecure: Boolean = false,
+    val isHidden: Boolean = false
 )
 
 data class UpdateFolderRequest(
@@ -338,7 +340,8 @@ data class UpdateFolderRequest(
     val icon: String? = null,
     val color: String? = null,
     val parentId: String? = null,
-    val isSecure: Boolean? = null
+    val isSecure: Boolean? = null,
+    val isHidden: Boolean? = null
 )
 
 data class SecureFolderMetaResponse(

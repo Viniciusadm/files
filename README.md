@@ -47,6 +47,8 @@ The release build is signed only when `local.properties` has `RELEASE_STORE_FILE
 
 **Configurações → Gravador de Voz** creates a token that can only post to `POST hooks/voice`, the webhook of the Gravador de Voz app. Recordings and their transcripts wait in a server inbox in the clear until the app syncs: it downloads them, encrypts them into the **Gravações** folder and deletes the server copy.
 
+Press and hold a folder and tap **Ocultar** to keep it, its subfolders and their files out of the folder list, gallery, search and notifications. Hidden folders stay one tap away, in **Ocultas** at the end of the folder list. This is not a lock: there is no PIN and the encryption is the same. The mark is the `isHidden` field of `channels` and `folders`, so it survives a reinstall; the web app and the CLI ignore it.
+
 The app syncs when it opens, every 30 seconds while it is on screen and every 15 minutes in the background, so whatever you send from the computer shows up when you open it.
 
 ## Web app and CLI

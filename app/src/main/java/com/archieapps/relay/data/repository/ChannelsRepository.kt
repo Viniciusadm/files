@@ -1,5 +1,6 @@
 package com.archieapps.relay.data.repository
 
+import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.data.local.db.ChannelDao
 import com.archieapps.relay.data.local.db.ChannelEntity
 import com.archieapps.relay.data.local.db.LocalSyncStatus
@@ -113,22 +114,34 @@ class ChannelsRepository(
         val now = nowMs()
         val nextStatus = if (row.syncStatus == LocalSyncStatus.PendingCreate) LocalSyncStatus.PendingCreate else LocalSyncStatus.PendingUpdate
         channelDao.update(row.copy(name = storedName, syncStatus = nextStatus, updatedAt = now, lastError = null))
-        if (nextStatus == LocalSyncStatus.PendingUpdate) {
-            queueRepository.enqueue(
-                opType = "update",
-                entity = "channel",
-                entityLocalId = id,
-                dependsOnId = queueRepository.lastPendingOpId(id)
-            )
-            scheduler.scheduleNow()
-        }
+        if (nextStatus == LocalSyncStatus.PendingUpdate) enqueueUpdate(id)
+    }
+
+    suspend fun setHidden(id: String, hidden: Boolean) {
+        val row = channelDao.byLocalId(id) ?: return
+        require(!row.isSecure) { "Pastas seguras já ficam escondidas pelo PIN." }
+        if (row.isHidden == hidden) return
+        channelDao.update(row.copy(isHidden = hidden, syncStatus = if (row.remoteId == null) row.syncStatus else LocalSyncStatus.PendingUpdate, lastError = null))
+        enqueueUpdate(id)
+    }
+
+    suspend fun isInHiddenTree(localId: String): Boolean = localId in hiddenFolderIds(getChannels())
+
+    private suspend fun enqueueUpdate(id: String) {
+        queueRepository.enqueue(
+            opType = "update",
+            entity = "channel",
+            entityLocalId = id,
+            dependsOnId = queueRepository.lastPendingOpId(id)
+        )
+        scheduler.scheduleNow()
     }
 
     suspend fun pushUpdate(localId: String) {
         val local = channelDao.byLocalId(localId) ?: return
         val remoteId = local.remoteId ?: throw IllegalStateException("Pasta ainda sem remoteId")
         val remoteName = if (local.isSecure) local.name else cryptoRepository.encryptString(local.name)
-        val remote = apiService.updateFolder(remoteId, UpdateFolderRequest(name = remoteName)).requireBody()
+        val remote = apiService.updateFolder(remoteId, UpdateFolderRequest(name = remoteName, isHidden = local.isHidden)).requireBody()
         channelDao.byLocalId(localId)?.let {
             channelDao.update(
                 it.copy(
@@ -153,6 +166,7 @@ class ChannelsRepository(
         val remoteIds = remote.mapNotNull { it.id }.toSet()
         remote.forEach { upsertFromRemote(it) }
         remote.forEach { updateParentFromRemote(it) }
+        remote.forEach { updateHiddenFromRemote(it) }
         channelDao.active(true).forEach { local ->
             if (local.remoteId != null && local.remoteId !in remoteIds && local.syncStatus == LocalSyncStatus.Synced) {
                 val now = nowMs()
@@ -172,12 +186,14 @@ class ChannelsRepository(
                 parentId = parentRemoteId,
                 icon = local.icon ?: "Folder",
                 color = local.color ?: "#3390ec",
-                isSecure = local.isSecure
+                isSecure = local.isSecure,
+                isHidden = local.isHidden
             )
         ).requireBody()
         val remoteId = remote.id ?: return
+        val latest = channelDao.byLocalId(localId) ?: local
         channelDao.update(
-            local.copy(
+            latest.copy(
                 remoteId = remoteId,
                 updatedAt = parseRemoteDate(remote.updatedAt),
                 syncStatus = LocalSyncStatus.Synced,
@@ -230,6 +246,7 @@ class ChannelsRepository(
                 icon = remote.icon,
                 color = remote.color,
                 isSecure = remote.isSecure == true,
+                isHidden = remote.isHidden == true,
                 parentLocalId = remote.parentId?.let { channelDao.byRemoteId(it)?.localId },
                 lastMessagePreview = if (remote.isSecure == true) remote.lastMessage else cryptoRepository.tryDecryptString(remote.lastMessage),
                 syncStatus = LocalSyncStatus.Synced,
@@ -248,6 +265,14 @@ class ChannelsRepository(
         val parentLocalId = remote.parentId?.let { channelDao.byRemoteId(it)?.localId }
         if (local.parentLocalId != parentLocalId) {
             channelDao.update(local.copy(parentLocalId = parentLocalId))
+        }
+    }
+
+    private suspend fun updateHiddenFromRemote(remote: RemoteChannel) {
+        val hidden = remote.isHidden ?: return
+        val local = channelDao.byRemoteId(remote.id ?: return) ?: return
+        if (local.syncStatus == LocalSyncStatus.Synced && local.isHidden != hidden) {
+            channelDao.update(local.copy(isHidden = hidden))
         }
     }
 

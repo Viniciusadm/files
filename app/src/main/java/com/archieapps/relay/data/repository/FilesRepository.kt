@@ -1,5 +1,6 @@
 package com.archieapps.relay.data.repository
 
+import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.ui.model.FileItem
 import com.archieapps.relay.ui.model.FileKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,7 +27,8 @@ class FilesRepository(
         ) { channels, secureChannels, messages ->
             val visibleChannels = channels + secureChannels
             val selectedFolder = folderId?.let { id -> visibleChannels.firstOrNull { it.id == id } }
-            val selectedChannels = visibleChannels.filter { folderId == null || it.id == folderId }
+            val hiddenIds = if (folderId == null) hiddenFolderIds(visibleChannels) else emptySet()
+            val selectedChannels = visibleChannels.filter { if (folderId == null) it.id !in hiddenIds else it.id == folderId }
             val channelById = selectedChannels.associateBy { it.id }
             val files = messages
                 .filter { channelById.containsKey(it.folderId) }
@@ -52,7 +54,8 @@ class FilesRepository(
     ): List<FileItem> {
         val channels = channelsRepository.getChannels()
         val visibleChannels = channels + channelsRepository.getSecureChannels()
-        val selected = visibleChannels.filter { folderId == null || it.id == folderId }
+        val hiddenIds = if (folderId == null) hiddenFolderIds(visibleChannels) else emptySet()
+        val selected = visibleChannels.filter { if (folderId == null) it.id !in hiddenIds else it.id == folderId }
         val files = selected.flatMap { channel ->
             messagesRepository.getMessages(channel.id).flatMap { it.toFileItem(channel) }
         }

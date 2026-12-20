@@ -7,6 +7,7 @@ object AppRoutes {
     const val Gallery = "gallery"
     const val Files = "files"
     const val FolderFiles = "files/{folderId}"
+    const val HiddenFolders = "hidden-folders"
     const val Settings = "settings"
     const val Search = "search?query={query}"
     const val Key = "key"

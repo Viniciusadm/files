@@ -61,6 +61,7 @@ data class Channel(
     val icon: String,
     val color: Color,
     val isSecure: Boolean = false,
+    val isHidden: Boolean = false,
     val parentId: String? = null,
     val syncStatus: SyncStatus = SyncStatus.Synced,
     val lastError: String? = null

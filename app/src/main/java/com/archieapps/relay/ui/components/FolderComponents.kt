@@ -1,5 +1,8 @@
 package com.archieapps.relay.ui.components
 
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -187,12 +190,15 @@ fun FolderListItem(
     onToggleExpand: (() -> Unit)? = null,
     onCreateSubfolder: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    onOpenFiles: (() -> Unit)? = null,
+    onToggleHidden: (() -> Unit)? = null,
+    subtitle: String? = null
 ) {
     val colors = FlesTheme.colors
     val chevronRotation by animateFloatAsState(targetValue = if (expanded) 90f else 0f, label = "chevron")
     var menuOpen by remember { mutableStateOf(false) }
-    val hasContextMenu = onCreateSubfolder != null || onRename != null || onDelete != null
+    val hasContextMenu = onCreateSubfolder != null || onRename != null || onDelete != null || onOpenFiles != null || onToggleHidden != null
     Box(modifier = modifier.fillMaxWidth()) {
     Row(
         modifier = Modifier
@@ -233,7 +239,7 @@ fun FolderListItem(
                 )
             }
             Text(
-                channel.lastMessage.ifBlank { "Vazia" },
+                subtitle ?: channel.lastMessage.ifBlank { "Vazia" },
                 color = colors.mutedForeground,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
@@ -263,6 +269,16 @@ fun FolderListItem(
     }
         if (hasContextMenu) {
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                if (onOpenFiles != null) {
+                    DropdownMenuItem(
+                        text = { Text("Ver arquivos", color = colors.foreground) },
+                        leadingIcon = { Icon(Icons.Filled.PhotoLibrary, null, tint = colors.foreground) },
+                        onClick = {
+                            menuOpen = false
+                            onOpenFiles()
+                        }
+                    )
+                }
                 if (onCreateSubfolder != null) {
                     DropdownMenuItem(
                         text = { Text("Nova subpasta", color = colors.foreground) },
@@ -283,6 +299,12 @@ fun FolderListItem(
                         }
                     )
                 }
+                if (onToggleHidden != null) {
+                    ToggleHiddenMenuItem(channel.isHidden) {
+                        menuOpen = false
+                        onToggleHidden()
+                    }
+                }
                 if (onDelete != null) {
                     DropdownMenuItem(
                         text = { Text("Excluir", color = colors.destructive) },
@@ -295,6 +317,38 @@ fun FolderListItem(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun ToggleHiddenMenuItem(hidden: Boolean, onClick: () -> Unit) {
+    val colors = FlesTheme.colors
+    DropdownMenuItem(
+        text = { Text(if (hidden) "Mostrar de novo" else "Ocultar", color = colors.foreground) },
+        leadingIcon = { Icon(if (hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, null, tint = colors.foreground) },
+        onClick = onClick
+    )
+}
+
+@Composable
+fun HiddenFoldersRow(count: Int, onClick: () -> Unit) {
+    val colors = FlesTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(FlesTheme.radius.lg))
+            .clickable(onClick = onClick)
+            .height(52.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.width(44.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.VisibilityOff, null, tint = colors.mutedForeground, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Text("Ocultas", modifier = Modifier.weight(1f), color = colors.mutedForeground, fontSize = 14.sp, maxLines = 1)
+        Text("$count", color = colors.mutedForeground, fontSize = 13.sp)
+        Icon(Icons.Filled.ChevronRight, null, tint = colors.mutedForeground, modifier = Modifier.size(20.dp))
     }
 }
 

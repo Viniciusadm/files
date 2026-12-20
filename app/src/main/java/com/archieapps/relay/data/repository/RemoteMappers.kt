@@ -25,6 +25,7 @@ suspend fun RemoteChannel.toUi(cryptoRepository: CryptoRepository): Channel {
         icon = icon ?: "Folder",
         color = parseColor(color),
         isSecure = isSecure == true,
+        isHidden = isHidden == true,
         parentId = parentId,
         syncStatus = SyncStatus.Synced
     )

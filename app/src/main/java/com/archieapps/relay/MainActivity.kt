@@ -1,5 +1,8 @@
 package com.archieapps.relay
 
+import com.archieapps.relay.ui.screens.HiddenFoldersScreen
+import com.archieapps.relay.ui.model.canToggleHidden
+import com.archieapps.relay.ui.model.hiddenFolderIds
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -282,7 +285,9 @@ private fun AuthenticatedNavHost(
             if (homeChannels.isEmpty()) UiState.Empty else UiState.Success(homeChannels)
         }
     }
-    val allChannels = channels + secureChannels
+    val allChannels = remember(channels, secureChannels) { channels + secureChannels }
+    val hiddenIds = remember(allChannels) { hiddenFolderIds(allChannels) }
+    val toggleHidden: (com.archieapps.relay.ui.model.Channel) -> Unit = { messagesViewModel.setHidden(it.id, !it.isHidden) }
     val messagesExpandedMap = remember { mutableStateMapOf<String, Boolean>() }
     val createChannel: (String, String, String, Boolean) -> Unit = { name, icon, color, isSecure -> messagesViewModel.createChannel(name, icon, color, isSecure) }
     val createSubfolder: (String, String, String, Boolean, String) -> Unit = { name, icon, color, isSecure, parentLocalId ->
@@ -330,7 +335,20 @@ private fun AuthenticatedNavHost(
                     onCreateSubfolder = { parentId, name, icon, color, isSecure -> createSubfolder(name, icon, color, isSecure, parentId) },
                     secureEnabled = secureState.unlocked,
                     onCreateChannel = createChannel,
+                    onToggleHidden = toggleHidden,
+                    onOpenHidden = { navController.navigate(AppRoutes.HiddenFolders) },
                     onRetry = messagesViewModel::load
+                )
+            }
+        }
+        composable(AppRoutes.HiddenFolders) {
+            Shell(MainSection.Messages, navigateMessages, navigateGallery, navigateFiles, showBottomNav = false) {
+                HiddenFoldersScreen(
+                    channels = allChannels,
+                    onBack = { navController.popBackStack() },
+                    onThreadClick = { navController.navigate(AppRoutes.thread(it)) },
+                    onOpenFiles = { navController.navigate(AppRoutes.folderFiles(it)) },
+                    onShowAgain = toggleHidden
                 )
             }
         }
@@ -345,6 +363,7 @@ private fun AuthenticatedNavHost(
             val state by threadViewModel.state.collectAsState()
             val action by threadViewModel.action.collectAsState()
             ToastEffect(action.error, threadViewModel::clearActionError)
+            val currentChannel = allChannels.firstOrNull { it.id == folderId }
             var keyConfigured by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { keyConfigured = appContainer.cryptoRepository.hasKey() }
             Shell(MainSection.Messages, navigateMessages, navigateGallery, navigateFiles, showBottomNav = false) {
@@ -381,7 +400,9 @@ private fun AuthenticatedNavHost(
                     onRetryUpload = threadViewModel::retryUpload,
                     onCancelUpload = threadViewModel::cancelUpload,
                     onDownload = threadViewModel::downloadToCache,
-                    onRetry = threadViewModel::load
+                    onRetry = threadViewModel::load,
+                    hidden = currentChannel?.isHidden == true,
+                    onToggleHidden = currentChannel?.takeIf { canToggleHidden(it, hiddenIds) }?.let { { toggleHidden(it) } }
                 )
                 }
             }
