@@ -1,5 +1,6 @@
 package com.archieapps.relay
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.archieapps.relay.ui.screens.HiddenFoldersScreen
 import com.archieapps.relay.ui.model.canToggleHidden
 import com.archieapps.relay.ui.model.hiddenFolderIds
@@ -329,7 +330,7 @@ private fun AuthenticatedNavHost(
                     expandedMap = messagesExpandedMap,
                     onOpenSettings = openSettings,
                     onThreadClick = { navController.navigate(AppRoutes.thread(it)) },
-                    onNavigateSearch = { navController.navigate(AppRoutes.search(it)) },
+                    onOpenSearch = { navController.navigate(AppRoutes.Search) { launchSingleTop = true } },
                     onRenameChannel = { id, name -> messagesViewModel.renameChannel(id, name) },
                     onDeleteChannel = { id -> messagesViewModel.deleteChannel(id) },
                     onCreateSubfolder = { parentId, name, icon, color, isSecure -> createSubfolder(name, icon, color, isSecure, parentId) },
@@ -539,20 +540,18 @@ private fun AuthenticatedNavHost(
                 )
             }
         }
-        composable(
-            route = AppRoutes.Search,
-            arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" })
-        ) { backStackEntry ->
-            val initialQuery = backStackEntry.arguments?.getString("query").orEmpty()
-            val searchViewModel = remember(initialQuery) {
-                SearchViewModel(initialQuery, appContainer.messagesRepository)
-            }
+        composable(AppRoutes.Search) {
+            var savedQuery by rememberSaveable { mutableStateOf("") }
+            val searchViewModel = remember { SearchViewModel(savedQuery, appContainer.messagesRepository) }
             val state by searchViewModel.state.collectAsState()
             Shell(MainSection.Search, navigateMessages, navigateGallery, navigateFiles, showBottomNav = false) {
                 SearchScreen(
                     state = state,
                     onBack = { navController.popBackStack() },
-                    onQueryChange = searchViewModel::onQueryChange,
+                    onQueryChange = {
+                        savedQuery = it
+                        searchViewModel.onQueryChange(it)
+                    },
                     onThreadClick = { navController.navigate(AppRoutes.thread(it)) }
                 )
             }

@@ -11,6 +11,7 @@ class SyncWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val container = (applicationContext as FlesApp).container
+        if (container.authRepository.getSavedToken().isNullOrBlank()) return Result.success()
         return runCatching {
             container.syncEngine.runOnce()
             Result.success()

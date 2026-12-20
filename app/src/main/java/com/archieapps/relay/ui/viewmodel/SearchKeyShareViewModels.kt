@@ -37,8 +37,8 @@ class SearchViewModel(
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             runCatching { messagesRepository.search(query) }
-                .onSuccess { results -> _state.update { it.copy(results = results, loading = false) } }
-                .onFailure { error -> _state.update { it.copy(loading = false, error = error.userMessage()) } }
+                .onSuccess { results -> _state.update { if (it.query == query) it.copy(results = results, loading = false) else it } }
+                .onFailure { error -> _state.update { if (it.query == query) it.copy(loading = false, error = error.userMessage()) else it } }
         }
     }
 }

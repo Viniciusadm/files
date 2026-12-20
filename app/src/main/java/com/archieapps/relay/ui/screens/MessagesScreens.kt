@@ -49,7 +49,7 @@ import com.archieapps.relay.ui.components.FolderListItem
 import com.archieapps.relay.ui.components.IconButtonBox
 import com.archieapps.relay.ui.components.MessageList
 import com.archieapps.relay.ui.components.RenameChannelDialog
-import com.archieapps.relay.ui.components.SharedSearchBar
+import com.archieapps.relay.ui.components.SearchBarButton
 import com.archieapps.relay.ui.components.ChannelTreeNode
 import com.archieapps.relay.ui.components.buildChannelTree
 import com.archieapps.relay.ui.model.Channel
@@ -68,7 +68,7 @@ fun MessagesScreen(
     expandedMap: SnapshotStateMap<String, Boolean>,
     onOpenSettings: () -> Unit,
     onThreadClick: (String) -> Unit,
-    onNavigateSearch: (String) -> Unit,
+    onOpenSearch: () -> Unit,
     onRenameChannel: (String, String) -> Unit = { _, _ -> },
     onDeleteChannel: (String) -> Unit = {},
     onCreateSubfolder: (String, String, String, String, Boolean) -> Unit = { _, _, _, _, _ -> },
@@ -79,7 +79,6 @@ fun MessagesScreen(
     onRetry: () -> Unit = {}
 ) {
     val colors = FlesTheme.colors
-    var query by remember { mutableStateOf("") }
     var createOpen by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Channel?>(null) }
     var deleteTarget by remember { mutableStateOf<Channel?>(null) }
@@ -90,14 +89,7 @@ fun MessagesScreen(
             IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, iconSize = 24.dp, contentDescription = "Configurações")
         }
         Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            SharedSearchBar(
-                query = query,
-                placeholder = "Buscar pastas e mensagens",
-                onQueryChange = {
-                    query = it
-                    if (it.trim().length >= 2) onNavigateSearch(it.trim())
-                }
-            )
+            SearchBarButton(placeholder = "Buscar pastas e mensagens", onClick = onOpenSearch)
         }
         when (state) {
             UiState.Loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -1,5 +1,7 @@
 package com.archieapps.relay.data.repository
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import com.archieapps.relay.data.local.TokenStorage
 import com.archieapps.relay.data.local.db.FlesDatabase
 import com.archieapps.relay.data.local.db.SessionEntity
@@ -20,6 +22,10 @@ class AuthRepository(
 ) {
     suspend fun login(email: String, password: String): LoginResponse {
         val response = apiService.login(LoginRequest(email, password)).requireBody()
+        response.user?.let { user ->
+            val previous = database.userDao().current()
+            if (previous != null && !isSameAccount(previous, user.id, user.email)) clearLocalData()
+        }
         tokenStorage.setToken(response.token)
         response.user?.let { user ->
             val now = nowMs()
@@ -36,9 +42,16 @@ class AuthRepository(
             runCatching { apiService.logout() }
         }
         tokenStorage.clearToken()
-        database.clearAllTables()
+        clearLocalData()
         cryptoRepository.clearKey()
     }
+
+    suspend fun expireSession() {
+        secureFoldersRepository.lock()
+        tokenStorage.clearToken()
+    }
+
+    private suspend fun clearLocalData() = withContext(Dispatchers.IO) { database.clearAllTables() }
 
     suspend fun getSavedToken(): String? {
         return tokenStorage.getToken()
@@ -62,3 +75,7 @@ class AuthRepository(
         )
     }
 }
+
+fun isSameAccount(previous: UserEntity, remoteId: String?, email: String): Boolean =
+    if (previous.remoteId != null && remoteId != null) previous.remoteId == remoteId
+    else previous.email.equals(email, ignoreCase = true)

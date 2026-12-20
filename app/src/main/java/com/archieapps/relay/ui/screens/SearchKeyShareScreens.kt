@@ -1,5 +1,8 @@
 package com.archieapps.relay.ui.screens
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,6 +83,8 @@ fun SearchScreen(
     onThreadClick: (String) -> Unit
 ) {
     val colors = FlesTheme.colors
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (state.query.isEmpty()) focusRequester.requestFocus() }
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         Row(
             modifier = Modifier
@@ -90,7 +95,7 @@ fun SearchScreen(
         ) {
             IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
             Spacer(Modifier.width(8.dp))
-            AppInput(state.query, onQueryChange, "Buscar nas mensagens", leadingIcon = Icons.Filled.Search, modifier = Modifier.weight(1f))
+            AppInput(state.query, onQueryChange, "Buscar nas mensagens", leadingIcon = Icons.Filled.Search, modifier = Modifier.weight(1f).focusRequester(focusRequester))
         }
         when {
             state.loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

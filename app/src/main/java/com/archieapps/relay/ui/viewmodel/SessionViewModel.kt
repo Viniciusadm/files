@@ -17,7 +17,7 @@ class SessionViewModel(private val authRepository: AuthRepository) : ViewModel()
     init {
         viewModelScope.launch {
             SessionEvents.unauthorized.collect {
-                authRepository.logout()
+                authRepository.expireSession()
                 _state.value = SessionState.Unauthenticated
             }
         }
@@ -36,7 +36,7 @@ class SessionViewModel(private val authRepository: AuthRepository) : ViewModel()
                         onSuccess = { SessionState.Authenticated },
                         onFailure = {
                             if (it is HttpException && (it.code() == 401 || it.code() == 403)) {
-                                authRepository.logout()
+                                authRepository.expireSession()
                                 SessionState.Unauthenticated
                             } else {
                                 SessionState.Authenticated
