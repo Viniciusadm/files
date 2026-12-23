@@ -1,0 +1,26 @@
+[Desktop Entry]
+Name=Relay Screenshot
+Comment=Save images of your screen or individual windows
+# Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
+Keywords=snapshot;capture;print;screenshot;
+Exec=@bindir@/relay-screenshot --interactive
+Terminal=false
+Type=Application
+# Translators: Do NOT translate or transliterate this text (this is an icon file name)!
+Icon=org.gnome.Screenshot
+StartupNotify=true
+Categories=GTK;GNOME;Utility;X-GNOME-Utilities;
+NotShowIn=KDE;
+Actions=screen-shot;window-shot;area-link;
+
+[Desktop Action screen-shot]
+Name=Take a Screenshot of the Whole Screen
+Exec=@bindir@/relay-screenshot
+
+[Desktop Action window-shot]
+Name=Take a Screenshot of the Current Window
+Exec=@bindir@/relay-screenshot -w
+
+[Desktop Action area-link]
+Name=Copy a Link to a Screen Area
+Exec=@bindir@/relay-screenshot --area --link

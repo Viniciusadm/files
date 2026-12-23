@@ -1,6 +1,6 @@
 # Relay
 
-Relay keeps files, notes and checklists in folders, end-to-end encrypted, and moves them between your phone and your computer. This repository holds four clients of Manage API, a private Laravel backend that is not published:
+Relay keeps files, notes and checklists in folders, end-to-end encrypted, and moves them between your phone and your computer. This repository holds five clients of Manage API, a private Laravel backend that is not published:
 
 | Client | Folder | What it is for |
 | --- | --- | --- |
@@ -8,6 +8,7 @@ Relay keeps files, notes and checklists in folders, end-to-end encrypted, and mo
 | Web app | [`web/`](web) | Use your files from any computer's browser: drag and drop, paste with Ctrl+V, previews, notes, transfers panel |
 | CLI | [`cli/`](cli) | `relay send`, `relay pull --watch` and friends, for scripts and automation |
 | Desktop app | [`gui/`](gui) | A native window (Rust, egui) to send and fetch files and texts by drag and drop; it drives the CLI |
+| Screenshot tool | [`screenshot/`](screenshot) | GNOME Screenshot with a button that copies a 5-minute link to the capture; it drives the CLI |
 
 The web app and the CLI share the API code in [`core/`](core). The cryptography and the pure helpers (envelopes, streaming GCM, pairing, PIN key derivation, file kinds, `formatBytes`) are written in Rust in [`core/rust`](core/rust) and compiled to WebAssembly, so both run the same code.
 
@@ -103,6 +104,7 @@ relay pair                                 # type the code on the phone
 | `relay copy [folder] [--notify]` | Puts the last received item in the clipboard: text, picture or file (needs `xclip`, and ImageMagick for non-PNG pictures) |
 | `relay text [folder] [--file <name or #id>] [--copy]` | Prints the text sent with the last received item (or with a given file), such as a recording's transcription |
 | `relay link [folder] [--notify]` | Uploads an **unencrypted** copy of the last received file and copies a public link that lasts 5 minutes |
+| `relay share <files…> [--name <name>] [--notify]` | Uploads an **unencrypted** copy of files on this computer and copies public links that last 5 minutes |
 | `relay get <name or #id…>` / `relay get --latest 3` | Downloads specific files |
 | `relay ls [folder] [--all]`, `relay folders` | Lists files and folders |
 | `relay messages [folder] [--all] [-n N]` | Lists notes and files together, newest first (`historico`) |
@@ -130,6 +132,10 @@ cargo run --release -p relay-desktop
 ```
 
 `cli/desktop/install.sh` also builds it, installs `~/.local/bin/relay-desktop` and adds **Relay** to the applications menu when `cargo` is available. Its own settings (downloads folder, theme) live in `~/.config/relay/desktop.json`.
+
+## Screenshots
+
+`screenshot/` is a fork of GNOME Screenshot (GTK 3, GPL-2.0-or-later) with a **Copiar link** button that sends the capture through `relay share`. `relay-screenshot --area --link` selects an area and copies the link without opening the preview. `cli/desktop/install.sh` builds it when `meson`, `libgtk-3-dev` and `libhandy-1-dev` are installed. See [screenshot/README.md](screenshot/README.md).
 
 ## API contract
 

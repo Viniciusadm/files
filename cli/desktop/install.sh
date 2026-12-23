@@ -102,6 +102,24 @@ else
   echo "Instale o Rust (cargo) para compilar também o app gráfico relay-desktop."
 fi
 
+if command -v meson >/dev/null 2>&1 && command -v msgfmt >/dev/null 2>&1 && pkg-config --exists gtk+-3.0 libhandy-1 x11 xext 2>/dev/null; then
+  root="$(cd "$cli/.." && pwd)"
+  build="$(mktemp -d)"
+  trap 'rm -rf "$build"' EXIT
+  meson setup "$build" "$root/screenshot" --prefix "$HOME/.local" --buildtype release
+  meson install -C "$build"
+  ln -sfn relay-screenshot "$HOME/.local/bin/gnome-screenshot"
+  applications="$HOME/.local/share/applications"
+  sed -e "s#^Exec=.*/relay-screenshot#Exec=$HOME/.local/bin/gnome-screenshot#" -e '1a StartupWMClass=gnome-screenshot' \
+    "$applications/com.relay.Screenshot.desktop" > "$applications/org.gnome.Screenshot.desktop"
+  sed -i '1a NoDisplay=true' "$applications/com.relay.Screenshot.desktop"
+  screenshot=1
+  echo "App Captura de tela do Relay instalado no lugar do gnome-screenshot (relay-screenshot)."
+else
+  screenshot=
+  echo "Para instalar também a captura de tela: sudo apt install meson libgtk-3-dev libhandy-1-dev gettext"
+fi
+
 echo "Menu do Nemo: \"Enviar para o celular\" (log em $log)"
 echo "Chrome: em chrome://extensions ative o modo do desenvolvedor e use \"Carregar sem compactação\" em $extension"
 echo "Instalado. Pasta de recebimento: $output"
@@ -110,3 +128,7 @@ echo "Comandos para atalhos de teclado:"
 echo "  $command pull \"$folder\" --out \"$output\" --notify"
 echo "  $command copy \"$folder\" --notify"
 echo "  $command link \"$folder\" --notify"
+if [ -n "$screenshot" ]; then
+  echo "  $HOME/.local/bin/relay-screenshot --area --link"
+  echo "  $HOME/.local/bin/relay-screenshot --interactive"
+fi

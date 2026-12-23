@@ -4,6 +4,7 @@ import {
   PairingRequest,
   createApiToken,
   formatBytes,
+  guessMimeType,
   login,
   logout,
   normalizeBaseUrl,
@@ -13,7 +14,7 @@ import {
 import { Command, Option } from 'commander';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { homedir, hostname, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { copyFiles, copyImage, copyText, isClipboardImage } from './clipboard.ts';
 import { effective, loadConfig, updateConfig } from './config.ts';
 import { Context, describeError } from './context.ts';
@@ -87,6 +88,13 @@ async function notifyingFailure(title: string, enabled: boolean | undefined, act
     if (enabled) await notify(title, describeError(error), 'dialog-error');
     throw error;
   }
+}
+
+async function deliverLinks(urls: string[], label: string, options: { copy: boolean; notify?: boolean; json?: boolean }): Promise<void> {
+  if (options.copy) await copyText(urls.join('\n'));
+  if (options.json) printJson({ urls });
+  else process.stdout.write(`${urls.join('\n')}\n`);
+  if (options.notify) await notify(options.copy ? 'Link copiado, vale 5 minutos' : 'Link criado, vale 5 minutos', label, 'edit-copy');
 }
 
 function fileRow(file: FileItem, folderPath: string): string[] {
@@ -553,13 +561,29 @@ program
       } finally {
         await rm(directory, { recursive: true, force: true });
       }
-      if (options.copy) await copyText(urls.join('\n'));
-      if (options.json) printJson({ urls });
-      else process.stdout.write(`${urls.join('\n')}\n`);
-      if (options.notify) {
-        const names = urls.length === 1 ? message.attachments[0]!.name ?? 'Arquivo' : `${urls.length} arquivos`;
-        await notify('Link copiado, vale 5 minutos', names, 'edit-copy');
+      await deliverLinks(urls, urls.length === 1 ? message.attachments[0]!.name ?? 'Arquivo' : `${urls.length} arquivos`, options);
+    });
+  });
+
+program
+  .command('share <files...>')
+  .alias('compartilhar')
+  .description('Cria um link público de 5 minutos para arquivos deste computador e copia o endereço.')
+  .option('-n, --name <name>', 'nome mostrado no link (só com um arquivo)')
+  .option('--no-copy', 'não copiar o endereço para a área de transferência')
+  .option('--notify', 'mostrar uma notificação na área de trabalho')
+  .option('--json', 'saída em JSON')
+  .action(async (paths: string[], options: { name?: string; copy: boolean; notify?: boolean; json?: boolean }) => {
+    await notifyingFailure('Falha ao criar o link', options.notify, async () => {
+      if (options.name && paths.length > 1) throw new CliError('Use --name com um arquivo só.');
+      const files = await expandPaths(paths, false);
+      const context = await Context.open({ needsKey: false });
+      const urls: string[] = [];
+      for (const path of files) {
+        const name = options.name ?? basename(path);
+        urls.push((await createPublicLink(context.service.api, path, name, guessMimeType(name))).url);
       }
+      await deliverLinks(urls, files.length === 1 ? options.name ?? basename(files[0]!) : `${files.length} arquivos`, options);
     });
   });
 

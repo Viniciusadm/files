@@ -41,6 +41,7 @@ let clock = 0;
 let channels: Array<{ id: number; name: string; parentId: string | null; isSecure: boolean; icon: string; color: string }> = [];
 let messages: StoredMessage[] = [];
 let uploads = new Map<string, { meta: Record<string, unknown>; chunks: Buffer[] }>();
+let shares: Array<{ name: string; mimeType: string; bytes: Buffer }> = [];
 let log: string[] = [];
 let syncs: Array<string | null> = [];
 
@@ -154,6 +155,11 @@ before(async () => {
       if (found) found.deletedAt = timestamp();
       return send(response, 200, null);
     }
+    if (method === 'POST' && path === 'files/shares') {
+      const form = await formOf(request, body);
+      shares.push({ name: String(form.get('name')), mimeType: String(form.get('mimeType')), bytes: Buffer.from(await (form.get('file') as Blob).arrayBuffer()) });
+      return send(response, 201, { path: `/s/${shares.length}`, expiresAt: timestamp() });
+    }
     return send(response, 404, 'rota inesperada');
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -174,6 +180,7 @@ beforeEach(async () => {
   channels = [];
   messages = [];
   uploads = new Map();
+  shares = [];
   log = [];
   syncs = [];
 });
@@ -436,6 +443,30 @@ describe('relay CLI', () => {
     const offline = JSON.parse((await relay(['status', '--json'], { env: { RELAY_TOKEN: undefined } })).stdout);
     assert.equal(offline.loggedIn, false);
     assert.equal(offline.connection, null);
+  });
+
+  it('shares local files through public links without needing the key', async () => {
+    const env = { RELAY_KEY: undefined };
+    await writeFile(join(work, 'tmp.png'), Buffer.from('imagem'));
+    await writeFile(join(work, 'nota.txt'), 'texto');
+    const named = await relay(['share', '--no-copy', '--json', '--name', 'Captura de tela.png', '--', 'tmp.png'], { env });
+    assert.equal(named.code, 0, named.stderr);
+    assert.deepEqual(JSON.parse(named.stdout), { urls: [`${baseUrl}/s/1`] });
+    assert.deepEqual(shares, [{ name: 'Captura de tela.png', mimeType: 'image/png', bytes: Buffer.from('imagem') }]);
+    assert.deepEqual(log, ['POST files/shares']);
+
+    const many = await relay(['share', '--no-copy', 'tmp.png', 'nota.txt'], { env });
+    assert.equal(many.code, 0, many.stderr);
+    assert.equal(many.stdout, `${baseUrl}/s/2\n${baseUrl}/s/3\n`);
+    assert.deepEqual(shares.slice(1).map((share) => share.name), ['tmp.png', 'nota.txt']);
+
+    const ambiguous = await relay(['share', '--no-copy', '--name', 'x', 'tmp.png', 'nota.txt'], { env });
+    assert.equal(ambiguous.code, 1);
+    assert.match(ambiguous.stderr, /--name/);
+    const missing = await relay(['share', '--no-copy', 'nada.png'], { env });
+    assert.equal(missing.code, 1);
+    assert.match(missing.stderr, /nada\.png/);
+    assert.equal(shares.length, 3);
   });
 
   it('reads the key from stdin', async () => {
