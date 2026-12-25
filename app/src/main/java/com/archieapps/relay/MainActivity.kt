@@ -112,7 +112,7 @@ class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
-                    appContainer.syncScheduler.scheduleNow()
+                    appContainer.syncScheduler.scheduleRefresh()
                     delay(FOREGROUND_SYNC_INTERVAL_MS)
                 }
             }
@@ -264,7 +264,7 @@ private fun AuthenticatedNavHost(
 ) {
     val navController = rememberNavController()
     LaunchedEffect(Unit) {
-        appContainer.syncScheduler.scheduleNow()
+        appContainer.syncScheduler.scheduleRefresh()
     }
     RequestNotificationPermission()
     val messagesViewModel = remember { MessagesViewModel(appContainer.channelsRepository) }

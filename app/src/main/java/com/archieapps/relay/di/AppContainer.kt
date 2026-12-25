@@ -97,7 +97,8 @@ class AppContainer(context: Context) {
         channelsRepository = channelsRepository,
         messagesRepository = messagesRepository,
         inboxRepository = inboxRepository,
-        arrivalNotifier = ArrivalNotifier(appContext)
+        arrivalNotifier = ArrivalNotifier(appContext),
+        scheduler = syncScheduler
     )
 
     init {

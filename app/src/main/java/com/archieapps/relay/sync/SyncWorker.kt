@@ -16,7 +16,7 @@ class SyncWorker(
             container.syncEngine.runOnce()
             Result.success()
         }.getOrElse {
-            Result.retry()
+            Result.failure()
         }
     }
 }

@@ -186,6 +186,9 @@ interface SyncQueueDao {
     @Query("SELECT * FROM sync_queue WHERE status = 'queued' AND nextAttemptAt <= :now ORDER BY id ASC")
     suspend fun ready(now: Long): List<SyncQueueEntity>
 
+    @Query("SELECT MIN(nextAttemptAt) FROM sync_queue AS op WHERE op.status = 'queued' AND op.attempts < :maxAttempts AND NOT EXISTS (SELECT 1 FROM sync_queue AS parent WHERE parent.id = op.dependsOnId AND parent.status != 'done')")
+    suspend fun nextAttemptAt(maxAttempts: Int): Long?
+
     @Query("UPDATE sync_queue SET status = 'queued', nextAttemptAt = :now WHERE status = 'in_flight'")
     suspend fun requeueInFlight(now: Long)
 

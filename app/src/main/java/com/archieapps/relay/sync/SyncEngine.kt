@@ -3,6 +3,7 @@ package com.archieapps.relay.sync
 import com.archieapps.relay.data.remote.toFriendlyMessage
 import com.archieapps.relay.data.local.db.QueueStatus
 import com.archieapps.relay.data.local.db.SyncQueueDao
+import com.archieapps.relay.data.local.db.SyncQueueEntity
 import com.archieapps.relay.data.local.db.SyncStateDao
 import com.archieapps.relay.data.local.db.SyncStateEntity
 import com.archieapps.relay.data.local.db.nowMs
@@ -10,10 +11,16 @@ import com.archieapps.relay.data.repository.ChannelsRepository
 import com.archieapps.relay.data.repository.CryptoRepository
 import com.archieapps.relay.data.repository.InboxRepository
 import com.archieapps.relay.data.repository.MessagesRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.min
 import kotlin.random.Random
+
+fun isReadyToPush(op: SyncQueueEntity, dependency: SyncQueueEntity?): Boolean =
+    op.dependsOnId == null || dependency == null || dependency.status == QueueStatus.Done
 
 class SyncEngine(
     private val cryptoRepository: CryptoRepository,
@@ -24,12 +31,15 @@ class SyncEngine(
     private val channelsRepository: ChannelsRepository,
     private val messagesRepository: MessagesRepository,
     private val inboxRepository: InboxRepository,
-    private val arrivalNotifier: ArrivalNotifier
+    private val arrivalNotifier: ArrivalNotifier,
+    private val scheduler: SyncScheduler
 ) {
-    @Volatile private var running = false
+    private val mutex = Mutex()
 
     private companion object {
         const val MESSAGES_SYNC_KEY = "messages:all"
+        const val MAX_SCHEDULED_ATTEMPTS = 10
+        const val MIN_RETRY_DELAY_MS = 1_000L
     }
 
     init {
@@ -40,9 +50,23 @@ class SyncEngine(
         }.launchIn(kotlinx.coroutines.GlobalScope)
     }
 
+    suspend fun pushPending() = mutex.withLock {
+        if (!cryptoRepository.hasKey()) {
+            statusStore.setGlobal(GlobalSyncState.WaitingKey)
+            return@withLock
+        }
+        statusStore.setGlobal(GlobalSyncState.Syncing)
+        try {
+            queueDao.requeueInFlight(nowMs())
+            drainQueue()
+        } finally {
+            statusStore.setGlobal(GlobalSyncState.Idle)
+        }
+        scheduleNextAttempt()
+    }
+
     suspend fun runOnce() {
-        if (running) return
-        running = true
+        if (!mutex.tryLock()) return
         try {
             if (!cryptoRepository.hasKey()) {
                 statusStore.setGlobal(GlobalSyncState.WaitingKey)
@@ -55,9 +79,13 @@ class SyncEngine(
             statusStore.setGlobal(GlobalSyncState.Syncing)
             queueDao.requeueInFlight(nowMs())
             drainQueue()
+            scheduleNextAttempt()
             channelsRepository.refreshFromRemote()
             syncStateDao.upsert(SyncStateEntity("channels", nowMs(), null))
-            if (runCatching { inboxRepository.importPending() }.getOrDefault(0) > 0) drainQueue()
+            if (runCatching { inboxRepository.importPending() }.getOrDefault(0) > 0) {
+                drainQueue()
+                scheduleNextAttempt()
+            }
             // Sync em lote: 1 chamada paginada para todas as pastas (antes era 1 por pasta,
             // o que gerava as rajadas de 429). O cursor incremental fica em "messages:all".
             val since = syncStateDao.byEntity(MESSAGES_SYNC_KEY)?.cursor
@@ -72,7 +100,7 @@ class SyncEngine(
             statusStore.setGlobal(GlobalSyncState.Failed)
             throw error
         } finally {
-            running = false
+            mutex.unlock()
         }
     }
 
@@ -105,6 +133,7 @@ class SyncEngine(
             }.onSuccess {
                 queueDao.update(op.copy(status = QueueStatus.Done, lastError = null))
             }.onFailure { error ->
+                if (error is CancellationException) throw error
                 val attempts = op.attempts + 1
                 val message = error.toFriendlyMessage()
                 val next = nowMs() + backoff(attempts)
@@ -121,8 +150,12 @@ class SyncEngine(
     }
 
     private suspend fun nextReadyOp() = queueDao.ready(nowMs()).firstOrNull { op ->
-        val parentId = op.dependsOnId
-        parentId == null || queueDao.byId(parentId)?.status == QueueStatus.Done
+        isReadyToPush(op, op.dependsOnId?.let { queueDao.byId(it) })
+    }
+
+    private suspend fun scheduleNextAttempt() {
+        val next = queueDao.nextAttemptAt(MAX_SCHEDULED_ATTEMPTS) ?: return
+        scheduler.scheduleRetry((next - nowMs()).coerceAtLeast(MIN_RETRY_DELAY_MS))
     }
 
     private fun backoff(attempts: Int): Long {
