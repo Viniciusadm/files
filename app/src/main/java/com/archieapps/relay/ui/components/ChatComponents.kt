@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -352,8 +353,9 @@ fun MessageBubble(
                         if (message.attachments.isNotEmpty()) {
                             AttachmentGrid(
                                 attachments = message.attachments,
-                                folderId = folderId,
+                                folder = channels.firstOrNull { it.id == folderId },
                                 favorite = message.isFavorite,
+                                onLongPress = { menuOpen = true },
                                 onRetryUpload = { onRetryUpload(message.id) },
                                 onCancelUpload = { onCancelUpload(message.id) },
                                 onDownload = onDownload
@@ -541,8 +543,9 @@ private fun MenuSeparator() {
 fun AttachmentGrid(
     attachments: List<Attachment>,
     onRetryUpload: () -> Unit,
-    folderId: String = "",
+    folder: Channel? = null,
     favorite: Boolean = false,
+    onLongPress: () -> Unit = {},
     onCancelUpload: () -> Unit,
     onDownload: suspend (Attachment) -> File
 ) {
@@ -589,7 +592,7 @@ fun AttachmentGrid(
         if (docs.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 docs.forEach { attachment ->
-                    DocumentAttachmentCard(attachment, onRetryUpload, onCancelUpload, onDownload, attachment.toViewerFileItem(folderId, favorite))
+                    DocumentAttachmentCard(attachment, onRetryUpload, onCancelUpload, onDownload, attachment.toViewerFileItem(folder, favorite), onLongPress)
                 }
             }
         }
@@ -606,7 +609,7 @@ fun AttachmentGrid(
 
     val openIndex = viewerIndex
     if (openIndex != null && media.isNotEmpty()) {
-        val viewerFiles = remember(media, favorite, folderId) { media.map { it.toViewerFileItem(folderId, favorite) } }
+        val viewerFiles = remember(media, favorite, folder) { media.map { it.toViewerFileItem(folder, favorite) } }
         val byId = remember(media) { media.associateBy { it.id } }
         MediaPagerOverlay(
             files = viewerFiles,
@@ -783,13 +786,13 @@ private fun MediaAlbumOverlay(
     }
 }
 
-private fun Attachment.toViewerFileItem(folderId: String = "", favorite: Boolean = false): FileItem = FileItem(
+private fun Attachment.toViewerFileItem(folder: Channel?, favorite: Boolean): FileItem = FileItem(
     id = id,
     name = fileName,
     kind = kind,
     size = size,
-    folderId = folderId,
-    folderName = "",
+    folderId = folder?.id.orEmpty(),
+    folderName = folder?.name.orEmpty(),
     messageId = messageId,
     isFavorite = favorite,
     createdAt = createdAt,
@@ -802,7 +805,7 @@ private fun Attachment.toViewerFileItem(folderId: String = "", favorite: Boolean
     previewLocalPath = previewLocalPath,
     syncStatus = syncStatus,
     lastError = lastError,
-    isSecure = false
+    isSecure = folder?.isSecure == true
 )
 
 @Composable
@@ -962,14 +965,14 @@ private fun ImageThumb(
 }
 
 @Composable
-private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> Unit, onCancelUpload: () -> Unit, onDownload: suspend (Attachment) -> File, fileItem: FileItem) {
+private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> Unit, onCancelUpload: () -> Unit, onDownload: suspend (Attachment) -> File, fileItem: FileItem, onLongPress: () -> Unit) {
     val colors = FlesTheme.colors
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val exporter = rememberFileExporter()
+    val ready = attachment.uploadStatus == UploadStatus.Uploaded
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var detailsOpen by remember(attachment.id) { mutableStateOf(false) }
     if (attachment.kind == FileKind.Audio) {
-        AudioAttachmentCard(attachment, onRetryUpload, onCancelUpload, onDownload, fileItem)
+        AudioAttachmentCard(attachment, onRetryUpload, onCancelUpload, onDownload, fileItem, onLongPress)
         return
     }
     Row(
@@ -978,6 +981,7 @@ private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> 
             .clip(RoundedCornerShape(FlesTheme.radius.lg))
             .background(colors.muted.withAlpha(0.6f))
             .border(BorderStroke(0.5.dp, colors.border), RoundedCornerShape(FlesTheme.radius.lg))
+            .combinedClickable(onLongClick = onLongPress, onClick = { if (ready) detailsOpen = true })
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -998,43 +1002,47 @@ private fun DocumentAttachmentCard(attachment: Attachment, onRetryUpload: () -> 
             if (attachment.uploadStatus != UploadStatus.Uploaded) {
                 UploadProgressPanel(attachment, onRetryUpload, onCancelUpload)
             }
-            if (error != null) {
-                Text(error.orEmpty(), color = colors.destructive, fontSize = 11.sp, maxLines = 2)
-            }
         }
         Box(
             modifier = Modifier
                 .size(32.dp)
                 .clip(RoundedCornerShape(FlesTheme.radius.full))
                 .background(colors.primary.withAlpha(0.15f))
-                .clickable(enabled = !busy && attachment.uploadStatus == UploadStatus.Uploaded) {
+                .clickable(enabled = !busy && ready) {
                     busy = true
-                    error = null
-                    scope.launch {
-                        runCatching { onDownload(attachment) }
-                            .onSuccess { openFile(context, it, attachment.mimeType) }
-                            .onFailure { error = it.message ?: "Falha no download" }
-                        busy = false
-                    }
+                    exporter.save(listOf(attachment.toExport(onDownload))) { busy = false }
                 },
             contentAlignment = Alignment.Center
         ) {
             if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.primary)
-            else Icon(Icons.Filled.Download, null, modifier = Modifier.size(16.dp), tint = colors.primary)
+            else Icon(Icons.Filled.Download, "Salvar no celular", modifier = Modifier.size(16.dp), tint = colors.primary)
         }
-        if (LocalFileActions.current != null && attachment.uploadStatus == UploadStatus.Uploaded) {
+        if (LocalFileActions.current != null && ready) {
             FileMoreButton(file = fileItem, tint = colors.bubbleOwnForeground, size = 36.dp)
         }
     }
+    if (detailsOpen) AttachmentDetails(attachment, fileItem, onDownload) { detailsOpen = false }
 }
 
 @Composable
-private fun AudioAttachmentCard(attachment: Attachment, onRetryUpload: () -> Unit, onCancelUpload: () -> Unit, onDownload: suspend (Attachment) -> File, fileItem: FileItem) {
+private fun AttachmentDetails(attachment: Attachment, fileItem: FileItem, onDownload: suspend (Attachment) -> File, onClose: () -> Unit) {
+    val context = LocalContext.current
+    FileDetailsDialog(
+        file = fileItem,
+        onClose = onClose,
+        onEnsureLocalFile = { onDownload(attachment) },
+        onOpenFile = { file, localFile -> openFile(context, localFile, file.name, file.mimeType).getOrThrow() }
+    )
+}
+
+@Composable
+private fun AudioAttachmentCard(attachment: Attachment, onRetryUpload: () -> Unit, onCancelUpload: () -> Unit, onDownload: suspend (Attachment) -> File, fileItem: FileItem, onLongPress: () -> Unit) {
     val colors = FlesTheme.colors
     val scope = rememberCoroutineScope()
     var localFile by remember(attachment.id) { mutableStateOf<File?>(null) }
     var loading by remember(attachment.id) { mutableStateOf(false) }
     var error by remember(attachment.id) { mutableStateOf<String?>(null) }
+    var detailsOpen by remember(attachment.id) { mutableStateOf(false) }
     val playback = rememberAudioPlayback(localFile?.let { android.net.Uri.fromFile(it).toString() })
     val ready = attachment.uploadStatus == UploadStatus.Uploaded
     Column(
@@ -1050,7 +1058,10 @@ private fun AudioAttachmentCard(attachment: Attachment, onRetryUpload: () -> Uni
             Icon(documentIcon(attachment.kind), null, modifier = Modifier.size(18.dp), tint = colors.primary)
             Text(
                 attachment.fileName,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .combinedClickable(onLongClick = onLongPress, onClick = { if (ready) detailsOpen = true })
+                    .padding(vertical = 8.dp),
                 color = colors.bubbleOwnForeground,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -1087,6 +1098,7 @@ private fun AudioAttachmentCard(attachment: Attachment, onRetryUpload: () -> Uni
         )
         error?.let { Text(it, color = colors.destructive, fontSize = 11.sp, maxLines = 2) }
     }
+    if (detailsOpen) AttachmentDetails(attachment, fileItem, onDownload) { detailsOpen = false }
 }
 
 @Composable
@@ -1702,13 +1714,17 @@ private fun parseIsoCalendar(iso: String): Calendar? {
     return null
 }
 
-fun openFile(context: Context, file: File, mimeType: String): Result<Unit> {
+fun openFile(context: Context, file: File, name: String, mimeType: String): Result<Unit> {
     return runCatching {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file, name)
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, mimeType)
+            setDataAndType(uri, resolveMimeType(name, mimeType))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, file.name))
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            context.startActivity(Intent.createChooser(Intent(intent).setDataAndType(uri, "*/*"), name))
+        }
     }
 }

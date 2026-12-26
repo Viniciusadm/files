@@ -4,6 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import com.archieapps.relay.data.repository.plainSize
 import com.archieapps.relay.ui.components.PairingCodeTransformation
 import com.archieapps.relay.ui.components.SaveTarget
+import com.archieapps.relay.ui.components.resolveMimeType
 import com.archieapps.relay.ui.components.saveTargetFor
 import com.archieapps.relay.ui.components.savedMessage
 import org.junit.Assert.assertEquals
@@ -16,6 +17,15 @@ class FileExportTest {
         assertEquals(SaveTarget.Movies, saveTargetFor("video/mp4"))
         assertEquals(SaveTarget.Downloads, saveTargetFor("application/pdf"))
         assertEquals(SaveTarget.Downloads, saveTargetFor("image/svg+xml"))
+    }
+
+    @Test
+    fun resolvesGenericTypesByExtension() {
+        val lookup: (String) -> String? = { if (it == "pdf") "application/pdf" else null }
+        assertEquals("application/vnd.android.package-archive", resolveMimeType("app.APK", "application/octet-stream", lookup))
+        assertEquals("application/pdf", resolveMimeType("a.pdf", "", lookup))
+        assertEquals("image/png", resolveMimeType("a.pdf", "image/png", lookup))
+        assertEquals("application/octet-stream", resolveMimeType("arquivo", "", lookup))
     }
 
     @Test

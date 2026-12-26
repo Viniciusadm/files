@@ -717,6 +717,11 @@ fun FileActionsMenu(
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (export != null) {
             DropdownMenuItem(
+                text = { Text("Abrir") },
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = colors.primary) },
+                onClick = { onDismiss(); exporter.open(export) }
+            )
+            DropdownMenuItem(
                 text = { Text("Salvar no celular") },
                 leadingIcon = { Icon(Icons.Filled.Download, null, tint = colors.primary) },
                 onClick = { onDismiss(); exporter.save(listOf(export)) }

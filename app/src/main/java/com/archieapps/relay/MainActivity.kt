@@ -440,7 +440,7 @@ private fun AuthenticatedNavHost(
                     onGroupModeChange = filesViewModel::onGalleryGroupModeChange,
                     onSelectGalleryFolder = filesViewModel::onSelectGalleryFolder,
                     onEnsureLocalFile = filesViewModel::ensureLocalFile,
-                    onOpenFile = { file, localFile -> openFile(context, localFile, file.mimeType).getOrThrow() },
+                    onOpenFile = { file, localFile -> openFile(context, localFile, file.name, file.mimeType).getOrThrow() },
                     onRetry = filesViewModel::load
                 )
                 }
@@ -463,7 +463,7 @@ private fun AuthenticatedNavHost(
                     onOpenFolder = { navController.navigate(AppRoutes.folderFiles(it)) },
                     onQueryChange = filesViewModel::onQueryChange,
                     onEnsureLocalFile = filesViewModel::ensureLocalFile,
-                    onOpenFile = { file, localFile -> openFile(context, localFile, file.mimeType).getOrThrow() },
+                    onOpenFile = { file, localFile -> openFile(context, localFile, file.name, file.mimeType).getOrThrow() },
                     onToggleSelection = filesViewModel::toggleSelection,
                     onClearSelection = filesViewModel::clearSelection,
                     onBulkDelete = filesViewModel::bulkDelete,
@@ -497,7 +497,7 @@ private fun AuthenticatedNavHost(
                     onOpenFolder = { navController.navigate(AppRoutes.folderFiles(it)) },
                     onQueryChange = filesViewModel::onQueryChange,
                     onEnsureLocalFile = filesViewModel::ensureLocalFile,
-                    onOpenFile = { file, localFile -> openFile(context, localFile, file.mimeType).getOrThrow() },
+                    onOpenFile = { file, localFile -> openFile(context, localFile, file.name, file.mimeType).getOrThrow() },
                     onToggleSelection = filesViewModel::toggleSelection,
                     onClearSelection = filesViewModel::clearSelection,
                     onBulkDelete = filesViewModel::bulkDelete,

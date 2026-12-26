@@ -8,12 +8,15 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
+import com.archieapps.relay.downloads.DownloadNotifier
+import com.archieapps.relay.downloads.SavedDownload
 import com.archieapps.relay.ui.model.Attachment
 import com.archieapps.relay.ui.model.FileItem
 import java.io.File
@@ -37,6 +40,17 @@ fun saveTargetFor(mimeType: String): SaveTarget = when {
     else -> SaveTarget.Downloads
 }
 
+fun resolveMimeType(
+    name: String,
+    mimeType: String,
+    lookup: (String) -> String? = { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
+): String {
+    if (mimeType.isNotBlank() && mimeType != "application/octet-stream") return mimeType
+    val extension = name.substringAfterLast('.', "").lowercase()
+    if (extension == "apk") return "application/vnd.android.package-archive"
+    return lookup(extension) ?: "application/octet-stream"
+}
+
 fun savedMessage(targets: List<SaveTarget>): String {
     val places = targets.map { it.label }.distinct().joinToString(" e ")
     return if (targets.size == 1) "Salvo em $places" else "${targets.size} arquivos salvos em $places"
@@ -44,11 +58,16 @@ fun savedMessage(targets: List<SaveTarget>): String {
 
 class FileExporter(private val context: Context, private val scope: CoroutineScope) {
     fun save(files: List<ExportFile>, onDone: () -> Unit = {}) = run("Não foi possível salvar.", onDone) {
-        val targets = files.map { file ->
+        val saved = files.map { file ->
             val source = file.load()
-            withContext(Dispatchers.IO) { writeToMediaStore(source, file.name, file.mimeType) }
+            withContext(Dispatchers.IO) { writeToMediaStore(source, file.name, resolveMimeType(file.name, file.mimeType)) }
         }
-        toast(savedMessage(targets))
+        toast(savedMessage(saved.map { it.first }))
+        DownloadNotifier(context.applicationContext).notify(saved.map { it.second })
+    }
+
+    fun open(file: ExportFile, onDone: () -> Unit = {}) = run("Não foi possível abrir.", onDone) {
+        openFile(context, file.load(), file.name, file.mimeType).getOrThrow()
     }
 
     fun share(files: List<ExportFile>, onDone: () -> Unit = {}) = run("Não foi possível compartilhar.", onDone) {
@@ -80,7 +99,7 @@ class FileExporter(private val context: Context, private val scope: CoroutineSco
 
     private fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
-    private fun writeToMediaStore(source: File, name: String, mimeType: String): SaveTarget {
+    private fun writeToMediaStore(source: File, name: String, mimeType: String): Pair<SaveTarget, SavedDownload> {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "Salvar exige Android 10 ou mais novo. Use Compartilhar." }
         val target = saveTargetFor(mimeType)
         val (collection, directory) = when (target) {
@@ -91,7 +110,7 @@ class FileExporter(private val context: Context, private val scope: CoroutineSco
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, mimeType.ifBlank { "application/octet-stream" })
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
             put(MediaStore.MediaColumns.RELATIVE_PATH, "$directory/Relay")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -105,7 +124,7 @@ class FileExporter(private val context: Context, private val scope: CoroutineSco
             resolver.delete(uri, null, null)
             throw error
         }
-        return target
+        return target to SavedDownload(uri, name, mimeType, target.label)
     }
 }
 
