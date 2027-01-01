@@ -45,21 +45,46 @@ fn find_in_path(name: &str) -> Option<PathBuf> {
     std::env::split_paths(&paths).map(|dir| dir.join(name)).find(|candidate| executable(candidate))
 }
 
+fn bundled(program: &Path) -> Option<Vec<String>> {
+    let program = program.canonicalize().ok()?;
+    let root = program.parent()?.parent()?;
+    let parts = [root.join("node/bin/node"), root.join("relay.mjs")];
+    parts.iter().all(|part| executable(part)).then(|| parts.iter().map(|part| part.to_string_lossy().to_string()).collect())
+}
+
+fn installed() -> Option<PathBuf> {
+    find_in_path("relay").or_else(|| {
+        let home = std::env::var_os("HOME")?;
+        let local = PathBuf::from(home).join(".local/bin/relay");
+        executable(&local).then_some(local)
+    })
+}
+
 pub fn locate() -> Option<Vec<String>> {
-    let found = std::env::var_os("RELAY_BIN")
-        .map(PathBuf::from)
-        .filter(|path| executable(path))
-        .or_else(|| find_in_path("relay"))
-        .or_else(|| {
-            let home = std::env::var_os("HOME")?;
-            let local = PathBuf::from(home).join(".local/bin/relay");
-            executable(&local).then_some(local)
-        })?;
+    choose(
+        std::env::var_os("RELAY_BIN").map(PathBuf::from),
+        std::env::current_exe().ok().as_deref().and_then(bundled),
+        installed,
+    )
+}
+
+fn choose(
+    requested: Option<PathBuf>,
+    bundled: Option<Vec<String>>,
+    installed: impl FnOnce() -> Option<PathBuf>,
+) -> Option<Vec<String>> {
+    match requested.filter(|path| executable(path)) {
+        Some(path) => Some(launch(&path)),
+        None => bundled.or_else(|| installed().map(|path| launch(&path))),
+    }
+}
+
+fn launch(found: &Path) -> Vec<String> {
     let text = found.to_string_lossy().to_string();
     if text.ends_with(".mjs") || text.ends_with(".js") {
-        Some(vec!["node".to_string(), text])
+        vec!["node".to_string(), text]
     } else {
-        Some(vec![text])
+        vec![text]
     }
 }
 
@@ -236,4 +261,81 @@ fn execute(
         return Ok(Value::Null);
     }
     Ok(serde_json::from_str(text).unwrap_or(Value::Array(lines)))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new(name: &str) -> Self {
+            let path = std::env::temp_dir().join(format!("relay-desktop-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&path);
+            fs::create_dir_all(&path).unwrap();
+            Self(path.canonicalize().unwrap())
+        }
+
+        fn file(&self, name: &str) -> PathBuf {
+            let path = self.0.join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, "").unwrap();
+            path
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn texts(paths: &[&Path]) -> Vec<String> {
+        paths.iter().map(|path| path.to_string_lossy().to_string()).collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_the_bundled_cli_through_links() {
+        let folder = Folder::new("links");
+        let program = folder.file("versions/1/bin/relay-desktop");
+        let node = folder.file("versions/1/node/bin/node");
+        let script = folder.file("versions/1/relay.mjs");
+        std::os::unix::fs::symlink("versions/1", folder.0.join("current")).unwrap();
+        let link = folder.0.join("relay-desktop");
+        std::os::unix::fs::symlink(folder.0.join("current/bin/relay-desktop"), &link).unwrap();
+
+        assert_eq!(bundled(&program), Some(texts(&[&node, &script])));
+        assert_eq!(bundled(&link), Some(texts(&[&node, &script])));
+    }
+
+    #[test]
+    fn ignores_an_incomplete_bundle() {
+        let folder = Folder::new("incomplete");
+        let program = folder.file("bin/relay-desktop");
+        assert_eq!(bundled(&program), None);
+        folder.file("relay.mjs");
+        assert_eq!(bundled(&program), None);
+    }
+
+    #[test]
+    fn prefers_the_requested_cli_then_the_bundled_then_the_installed() {
+        let folder = Folder::new("order");
+        let requested = folder.file("custom/relay");
+        let installed = folder.file("installed/relay");
+        let bundle = texts(&[Path::new("node"), Path::new("relay.mjs")]);
+
+        assert_eq!(choose(Some(requested.clone()), Some(bundle.clone()), || None), Some(texts(&[&requested])));
+        assert_eq!(choose(Some(folder.0.join("missing")), Some(bundle.clone()), || None), Some(bundle));
+        assert_eq!(choose(None, None, || Some(installed.clone())), Some(texts(&[&installed])));
+        assert_eq!(choose(None, None, || None), None);
+    }
+
+    #[test]
+    fn runs_a_script_with_node() {
+        assert_eq!(launch(Path::new("/opt/relay.mjs")), ["node", "/opt/relay.mjs"]);
+    }
 }

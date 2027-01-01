@@ -1,0 +1,35 @@
+package = "com.archieapps.relay"
+name = "Relay"
+version_code = 1
+command = "relay-desktop"
+icon = "assets/icon.png"
+signing = "../local.properties"
+
+[desktop]
+generic_name = "Transferência de arquivos"
+comment = "Envia e recebe arquivos e textos do celular"
+categories = ["Network", "FileTransfer", "Utility"]
+keywords = ["relay", "celular", "arquivos", "enviar", "receber"]
+startup_wm_class = "relay-desktop"
+accepts = "none"
+
+[adopts]
+desktop_entries = ["relay-desktop"]
+
+[[files]]
+from = "../target/release/relay-desktop"
+to = "bin/relay-desktop"
+executable = true
+
+[[files]]
+from = "../cli/dist/relay.mjs"
+to = "relay.mjs"
+
+[[files]]
+from = "../target/sideload/node/bin/node"
+to = "node/bin/node"
+executable = true
+
+[[files]]
+from = "../target/sideload/node/LICENSE"
+to = "node/LICENSE"

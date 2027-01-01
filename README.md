@@ -120,7 +120,7 @@ Folders are matched by name (accents and case ignored), by path (`Work/Invoices`
 
 ## Desktop app
 
-`gui/` is a native app in Rust ([egui](https://github.com/emilk/egui)) that runs the `relay` command for every action and reads its `--json` output, so it uses the same config, key and token as the CLI. It looks for `RELAY_BIN`, then `relay` in the `PATH`, then `~/.local/bin/relay` (a `.mjs` path runs with `node`).
+`gui/` is a native app in Rust ([egui](https://github.com/emilk/egui)) that runs the `relay` command for every action and reads its `--json` output, so it uses the same config, key and token as the CLI. It looks for `RELAY_BIN`, then the CLI bundled in the Sideload package (`relay.mjs` and `node/` next to its `bin/` folder), then `relay` in the `PATH`, then `~/.local/bin/relay` (a `.mjs` path runs with `node`).
 
 - Signs in (e-mail and password, or an API token) and pairs with the phone by showing the code, or by pasting the key.
 - Drop files or folders anywhere on the window, or pick them, add an optional text and send with **Enviar** or Ctrl+Enter. Folders keep their subfolders (`send -k`); text alone becomes a note.
@@ -132,6 +132,17 @@ cargo run --release -p relay-desktop
 ```
 
 `cli/desktop/install.sh` also builds it, installs `~/.local/bin/relay-desktop` and adds **Relay** to the applications menu when `cargo` is available. Its own settings (downloads folder, theme) live in `~/.config/relay/desktop.json`.
+
+### Sideload package
+
+`gui/sideload.toml` describes the package for the Linux version of Sideload, which needs neither Node nor the CLI installed: it carries the app, the bundled CLI and an official Node with its license. `gui/sideload.sh` prepares those files in `target/`: it downloads the pinned Node version, checks its SHA-256, strips its symbols and builds the CLI and the app. The package is signed with the Android key set in `local.properties`, and `version_code` in `gui/sideload.toml` must grow on every release.
+
+```bash
+gui/sideload.sh
+sideload-pack gui --out target/sideload
+```
+
+The `relay` command, the Nemo action, the Chrome extension and the screenshot app are not part of the package: they still come from `cli/desktop/install.sh`.
 
 ## Screenshots
 
