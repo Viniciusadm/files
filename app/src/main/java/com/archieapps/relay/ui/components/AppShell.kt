@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.archieapps.relay.ui.theme.FlesTheme
+import com.archieapps.relay.ui.theme.folderColor
 import com.archieapps.relay.ui.theme.underWhite
 
 enum class MainSection {
@@ -160,7 +161,7 @@ fun CreateChannelDialog(
         }
         ChoiceRow(colorsList.keys.toList()) { item ->
             val on = color == item
-            val fill = remember(item) { parseHexColor(item).underWhite() }
+            val fill = remember(item) { folderColor(item).underWhite() }
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -197,10 +198,6 @@ private fun ChoiceRow(items: List<String>, item: @Composable (String) -> Unit) {
     FlowRow(modifier = Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
         items.forEach { item(it) }
     }
-}
-
-private fun parseHexColor(value: String): Color {
-    return runCatching { Color(("FF" + value.removePrefix("#")).toLong(16)) }.getOrDefault(Color(0xFF3390EC))
 }
 
 private fun folderIconLabel(name: String): String = when (name) {

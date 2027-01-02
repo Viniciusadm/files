@@ -51,7 +51,6 @@ import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,7 +72,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.archieapps.relay.data.repository.DownloadStatus
 import com.archieapps.relay.ui.model.FileItem
 import com.archieapps.relay.ui.model.FileKind
@@ -308,7 +306,7 @@ fun FileGridCard(
         onLongClick = onLongClick,
         selected = selected,
         selectionMode = selectionMode,
-        mediaBackground = file.previewColor ?: FlesTheme.colors.muted
+        mediaBackground = FlesTheme.colors.muted
     ) {
         val activeDownload = LocalDownloadCenter.current?.downloads?.collectAsState()?.value
             ?.firstOrNull { it.attachmentId == file.id && it.status == DownloadStatus.Downloading }
@@ -373,7 +371,7 @@ fun GalleryFolderCard(
         onClick = onClick,
         modifier = modifier,
         aspectRatio = 1f,
-        mediaBackground = cover.previewColor ?: FlesTheme.colors.muted
+        mediaBackground = FlesTheme.colors.muted
     ) {
         when {
             videoModel != null -> MediaImage(
@@ -592,7 +590,7 @@ fun FileDetailsDialog(
             localFile = loaded
             previewText = text
         }.onFailure {
-            previewError = it.message ?: "Falha ao carregar preview"
+            previewError = it.message ?: "Falha ao carregar a prévia"
         }
         previewLoading = false
     }
@@ -721,9 +719,9 @@ private fun FilePreviewPanel(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 180.dp, max = 320.dp)
-            .clip(RoundedCornerShape(FlesTheme.radius.xl))
+            .clip(RoundedCornerShape(FlesTheme.radius.medium))
             .background(colors.muted.withAlpha(0.6f))
-            .border(BorderStroke(0.5.dp, colors.border), RoundedCornerShape(FlesTheme.radius.xl))
+            .border(BorderStroke(0.5.dp, colors.border), RoundedCornerShape(FlesTheme.radius.medium))
             .padding(12.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -736,7 +734,7 @@ private fun FilePreviewPanel(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(FlesTheme.radius.lg))
+                        .clip(RoundedCornerShape(FlesTheme.radius.small))
                         .background(Color.Black)
                         .clickable(enabled = onPlayVideo != null) { onPlayVideo?.invoke() },
                     contentAlignment = Alignment.Center
@@ -779,23 +777,22 @@ private fun FilePreviewPanel(
                         contentScale = ContentScale.Fit
                     )
                 } else {
-                    Text("Preview indisponível", color = colors.mutedForeground, fontSize = 13.sp)
+                    Text("Prévia indisponível", color = colors.mutedForeground, style = MaterialTheme.typography.bodySmall)
                 }
             }
             file.isTextPreviewable() -> {
                 Text(
-                    previewText ?: "Preview indisponível",
+                    previewText ?: "Prévia indisponível",
                     modifier = Modifier.fillMaxWidth(),
                     color = colors.foreground,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 12,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             else -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FileIconBadge(file.kind, large = true)
-                Text("Preview não disponível.", color = colors.mutedForeground, fontSize = 13.sp, textAlign = TextAlign.Center)
+                Text("Prévia indisponível", color = colors.mutedForeground, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             }
         }
     }

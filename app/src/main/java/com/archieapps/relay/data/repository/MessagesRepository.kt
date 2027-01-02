@@ -20,7 +20,6 @@ import com.archieapps.relay.data.remote.CreateChecklistRequest
 import com.archieapps.relay.data.remote.CreateMessageRequest
 import com.archieapps.relay.data.remote.CreateUploadRequest
 import com.archieapps.relay.data.remote.AttachmentMutationResponse
-import com.archieapps.relay.data.remote.BulkAttachmentIdsRequest
 import com.archieapps.relay.data.remote.BulkMoveAttachmentsRequest
 import com.archieapps.relay.data.remote.MoveAttachmentRequest
 import com.archieapps.relay.data.remote.MoveMessageRequest

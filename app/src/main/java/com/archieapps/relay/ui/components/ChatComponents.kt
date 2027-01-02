@@ -65,7 +65,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -646,7 +645,6 @@ private fun Attachment.toViewerFileItem(folder: Channel?, favorite: Boolean): Fi
     mimeType = mimeType,
     compressed = compressed,
     extension = extension,
-    previewColor = previewColor,
     localPath = localPath,
     previewLocalPath = previewLocalPath,
     syncStatus = syncStatus,
@@ -690,7 +688,7 @@ private fun FileAttachmentCard(attachment: Attachment, onDownload: suspend (Atta
                     )
                 }
                 if (LocalFileActions.current != null) {
-                    FileMoreButton(file = fileItem, tint = colors.bubbleOwnForeground, size = FlesTheme.icon.touch)
+                    FileMoreButton(file = fileItem, tint = colors.bubbleOwnForeground)
                 }
             }) else null
         )
@@ -1091,24 +1089,16 @@ private fun SubmitButton(
     onClick: () -> Unit
 ) {
     val colors = FlesTheme.colors
-    val active = enabled || busy
-    val tint = if (active) colors.primaryForeground else idleTint
-    Box(
-        modifier = Modifier
-            .size(FlesTheme.icon.touch)
-            .clip(CircleShape)
-            .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier.size(40.dp).clip(CircleShape).background(if (active) colors.primaryFill else Color.Transparent),
-            contentAlignment = Alignment.Center
-        ) {
-            if (busy) CircularProgressIndicator(modifier = Modifier.size(FlesTheme.icon.regular), strokeWidth = 2.dp, color = tint)
-            else Icon(icon, null, modifier = Modifier.size(FlesTheme.icon.regular), tint = tint)
-        }
-    }
+    AppIconButton(
+        icon,
+        label,
+        onClick = onClick,
+        tint = colors.primaryForeground,
+        container = if (enabled || busy) colors.primaryFill else Color.Transparent,
+        enabled = enabled,
+        busy = busy,
+        disabledTint = idleTint
+    )
 }
 
 @Composable
@@ -1189,7 +1179,6 @@ private fun CreateListDialog(onClose: () -> Unit, onCreate: (String, List<String
                     Icons.Filled.Close,
                     "Remover item ${index + 1}",
                     onClick = { if (items.size > 1) items.removeAt(index) },
-                    tint = colors.mutedForeground,
                     enabled = items.size > 1
                 )
             }
@@ -1208,11 +1197,11 @@ fun MoveMessageDialog(channels: List<Channel>, onClose: () -> Unit, onMove: (Str
         onDismiss = onClose,
         text = if (channels.isEmpty()) "Nenhuma outra pasta disponível." else null,
         scrollable = false,
-        contentPadding = FlesTheme.space.md
+        contentPadding = FlesTheme.space.lg
     ) {
         LazyColumn(modifier = Modifier.fillMaxWidth()) {
             items(ordered, key = { it.id }) { channel ->
-                FolderListItem(channel = channel, active = false, onClick = { onMove(channel.id) }, subtitle = if (channel.id in hiddenIds) "Oculta" else null)
+                FolderListItem(channel = channel, onClick = { onMove(channel.id) }, subtitle = if (channel.id in hiddenIds) "Oculta" else null)
             }
         }
     }

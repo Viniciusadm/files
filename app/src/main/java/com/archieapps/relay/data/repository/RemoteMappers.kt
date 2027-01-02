@@ -1,6 +1,5 @@
 package com.archieapps.relay.data.repository
 
-import androidx.compose.ui.graphics.Color
 import com.archieapps.relay.data.remote.RemoteAttachment
 import com.archieapps.relay.data.remote.RemoteChannel
 import com.archieapps.relay.data.remote.RemoteListItem
@@ -14,6 +13,7 @@ import com.archieapps.relay.ui.model.Message
 import com.archieapps.relay.ui.model.MessageType
 import com.archieapps.relay.ui.model.SyncStatus
 import com.archieapps.relay.ui.model.UploadStatus
+import com.archieapps.relay.ui.theme.folderColor
 
 suspend fun RemoteChannel.toUi(cryptoRepository: CryptoRepository): Channel {
     return Channel(
@@ -23,7 +23,7 @@ suspend fun RemoteChannel.toUi(cryptoRepository: CryptoRepository): Channel {
         lastMessage = cryptoRepository.tryDecryptString(lastMessage),
         updatedAt = updatedAt.orEmpty(),
         icon = icon ?: "Folder",
-        color = parseColor(color),
+        color = folderColor(color),
         isSecure = isSecure == true,
         isHidden = isHidden == true,
         parentId = parentId,
@@ -72,8 +72,7 @@ suspend fun RemoteAttachment.toUi(cryptoRepository: CryptoRepository): Attachmen
         url = url.orEmpty(),
         previewUrl = previewUrl,
         compressed = compressed.asBoolean(),
-        extension = extension.orEmpty(),
-        previewColor = if (fileKind == "image") Color(0xFFDBEAFE) else null
+        extension = extension.orEmpty()
     )
 }
 
@@ -95,7 +94,6 @@ fun Message.toFileItem(channel: Channel): List<FileItem> {
             mimeType = it.mimeType,
             compressed = it.compressed,
             extension = it.extension,
-            previewColor = it.previewColor,
             localPath = it.localPath,
             previewLocalPath = it.previewLocalPath,
             syncStatus = it.syncStatus,
@@ -103,14 +101,6 @@ fun Message.toFileItem(channel: Channel): List<FileItem> {
             isSecure = channel.isSecure
         )
     }
-}
-
-private fun parseColor(value: String?): Color {
-    val hex = value?.removePrefix("#")?.takeIf { it.length == 6 || it.length == 8 } ?: "3390EC"
-    return runCatching {
-        val argb = if (hex.length == 6) "FF$hex" else hex
-        Color(argb.toLong(16))
-    }.getOrDefault(Color(0xFF3390EC))
 }
 
 private fun String?.toMessageType(attachments: List<Attachment>): MessageType {

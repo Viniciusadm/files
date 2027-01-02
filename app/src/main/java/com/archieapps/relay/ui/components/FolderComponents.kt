@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -166,7 +165,6 @@ fun FolderGridCard(
 @Composable
 fun FolderListItem(
     channel: Channel,
-    active: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     depth: Int = 0,
@@ -177,8 +175,7 @@ fun FolderListItem(
     onLongClick: (() -> Unit)? = null,
     selected: Boolean = false,
     selectionMode: Boolean = false,
-    subtitle: String? = null,
-    horizontalPadding: Dp = FlesTheme.space.md
+    subtitle: String? = null
 ) {
     val colors = FlesTheme.colors
     val muted = if (selected) colors.foreground else colors.mutedForeground
@@ -191,9 +188,7 @@ fun FolderListItem(
         onLongClick = onLongClick,
         selected = selected,
         selectionMode = selectionMode,
-        container = if (active) colors.muted else Color.Transparent,
         indent = (depth * 16).dp,
-        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = FlesTheme.space.sm),
         leading = { FolderAvatar(channel.name, channel.color, size = FlesTheme.icon.leading, icon = folderIcon(channel.icon)) },
         trailing = if (hasChildren && onToggleExpand != null) {
             {

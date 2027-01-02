@@ -142,9 +142,7 @@ fun MediaPagerOverlay(
                             busy = saving
                         )
                         if (LocalFileActions.current != null) {
-                            Box(modifier = Modifier.size(FlesTheme.icon.touch), contentAlignment = Alignment.Center) {
-                                FileMoreButton(file = currentFile, tint = Color.White, background = Color.White.withAlpha(0.12f))
-                            }
+                            FileMoreButton(file = currentFile, tint = Color.White, background = Color.White.withAlpha(0.12f))
                         }
                     }
                 }

@@ -129,7 +129,6 @@ fun ThreadScreen(
     channels: List<Channel>,
     attachmentIo: AttachmentIo,
     keyConfigured: Boolean,
-    onOpenSettings: () -> Unit,
     onBack: () -> Unit,
     onDeleteThread: () -> Unit,
     onRenameThread: (String) -> Unit,
@@ -248,7 +247,6 @@ internal fun LazyListScope.renderChannelNodes(
         item(key = id) {
             FolderListItem(
                 channel = node.channel,
-                active = false,
                 depth = depth,
                 hasChildren = hasChildren,
                 expanded = isExpanded,
@@ -259,8 +257,7 @@ internal fun LazyListScope.renderChannelNodes(
                 onClick = { if (selection.active) selection.toggle(id) else onThreadClick(id) },
                 onLongClick = { selection.toggle(id) },
                 selected = id in selection,
-                selectionMode = selection.active,
-                horizontalPadding = FlesTheme.space.sm
+                selectionMode = selection.active
             )
         }
         if (hasChildren && isExpanded) {

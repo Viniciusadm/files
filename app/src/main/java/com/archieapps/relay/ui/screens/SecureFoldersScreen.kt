@@ -274,7 +274,7 @@ private fun EraseKey(enabled: Boolean, onErase: () -> Unit, modifier: Modifier) 
             Icons.AutoMirrored.Filled.Backspace,
             "Apagar",
             modifier = Modifier.size(24.dp),
-            tint = if (enabled) colors.foreground else colors.mutedForeground.withAlpha(0.5f)
+            tint = if (enabled) colors.foreground else colors.mutedForeground
         )
     }
 }

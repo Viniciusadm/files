@@ -243,7 +243,8 @@ fun InlineAudioPlayer(
             },
             tint = foreground,
             iconSize = FlesTheme.icon.action,
-            enabled = enabled && !loading
+            enabled = enabled && !loading,
+            disabledTint = foreground
         )
     }
     if (fullscreen && playback != null) {

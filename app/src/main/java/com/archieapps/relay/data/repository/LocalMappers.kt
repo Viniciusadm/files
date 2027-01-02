@@ -1,6 +1,5 @@
 package com.archieapps.relay.data.repository
 
-import androidx.compose.ui.graphics.Color
 import com.archieapps.relay.data.local.db.AttachmentEntity
 import com.archieapps.relay.data.local.db.ChannelEntity
 import com.archieapps.relay.data.local.db.ListItemEntity
@@ -16,6 +15,7 @@ import com.archieapps.relay.ui.model.Message
 import com.archieapps.relay.ui.model.MessageType
 import com.archieapps.relay.ui.model.SyncStatus
 import com.archieapps.relay.ui.model.UploadStatus
+import com.archieapps.relay.ui.theme.folderColor
 
 fun ChannelEntity.toUi(): Channel {
     return Channel(
@@ -25,7 +25,7 @@ fun ChannelEntity.toUi(): Channel {
         lastMessage = lastMessagePreview.orEmpty(),
         updatedAt = formatIso(updatedAt),
         icon = icon ?: "Folder",
-        color = parseColorValue(color),
+        color = folderColor(color),
         isSecure = isSecure,
         isHidden = isHidden,
         parentId = parentLocalId,
@@ -84,7 +84,6 @@ fun AttachmentEntity.toUi(): Attachment {
         previewUrl = previewLocalPath ?: previewUrl,
         compressed = compressed ?: false,
         extension = extension.orEmpty(),
-        previewColor = if (kind == FileKind.Image) Color(0xFFDBEAFE) else null,
         localPath = localPath,
         previewLocalPath = previewLocalPath,
         uploadStatus = uploadStatus.toUiUploadStatus(),
@@ -187,10 +186,3 @@ private fun String?.toFileKind(mimeType: String?, fileName: String?, extension: 
     }
 }
 
-private fun parseColorValue(value: String?): Color {
-    val hex = value?.removePrefix("#")?.takeIf { it.length == 6 || it.length == 8 } ?: "3390EC"
-    return runCatching {
-        val argb = if (hex.length == 6) "FF$hex" else hex
-        Color(argb.toLong(16))
-    }.getOrDefault(Color(0xFF3390EC))
-}

@@ -1,10 +1,5 @@
 package com.archieapps.relay.ui.components
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,11 +20,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Inbox
@@ -44,7 +42,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -62,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import com.archieapps.relay.ui.theme.ButtonText
 import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.Tone
-import com.archieapps.relay.ui.theme.withAlpha
 
 enum class AppButtonVariant {
     Default,
@@ -84,14 +80,13 @@ fun AppButton(
     contentColor: Color? = null
 ) {
     val colors = FlesTheme.colors
-    val dimmed = !enabled && (variant == AppButtonVariant.Default || variant == AppButtonVariant.Destructive)
-    val bg = if (dimmed) colors.muted else when (variant) {
+    val bg = if (!enabled && variant != AppButtonVariant.Ghost) colors.muted else when (variant) {
         AppButtonVariant.Default -> colors.primaryFill
         AppButtonVariant.Destructive -> colors.destructiveFill
         AppButtonVariant.Secondary -> colors.secondary
         AppButtonVariant.Ghost -> Color.Transparent
     }
-    val fg = if (dimmed) colors.mutedForeground else contentColor ?: when (variant) {
+    val fg = if (!enabled) colors.mutedForeground else contentColor ?: when (variant) {
         AppButtonVariant.Default -> colors.primaryForeground
         AppButtonVariant.Destructive -> colors.destructiveForeground
         AppButtonVariant.Secondary -> colors.secondaryForeground
@@ -100,7 +95,6 @@ fun AppButton(
     Surface(
         modifier = modifier
             .height(if (compact) 44.dp else 52.dp)
-            .alpha(if (enabled || dimmed) 1f else 0.5f)
             .clip(CircleShape)
             .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick),
         shape = CircleShape,
@@ -366,67 +360,39 @@ fun EmptyState(
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     val colors = FlesTheme.colors
-    Column(
-        modifier = modifier.padding(horizontal = 24.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        LeadingIcon(
-            icon,
-            tone = tone ?: Tone(colors.card, colors.mutedForeground),
-            size = 64.dp,
-            iconSize = FlesTheme.icon.hero,
-            circle = true
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(title, modifier = Modifier.semantics { heading() }, color = colors.foreground, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        if (description != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(description, color = colors.mutedForeground, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        }
-        if (content != null) {
+    BoxWithConstraints(modifier = modifier, propagateMinConstraints = true) {
+        Column(
+            modifier = Modifier
+                .then(if (constraints.hasBoundedHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = 24.dp, vertical = 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            LeadingIcon(
+                icon,
+                tone = tone ?: Tone(colors.card, colors.mutedForeground),
+                size = 64.dp,
+                iconSize = FlesTheme.icon.hero,
+                circle = true
+            )
             Spacer(Modifier.height(16.dp))
-            content()
-        }
-        if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
-            AppButton(text = actionLabel, onClick = onAction, leadingIcon = actionIcon)
-        }
-        if (secondaryLabel != null && onSecondary != null) {
-            Spacer(Modifier.height(8.dp))
-            AppButton(text = secondaryLabel, onClick = onSecondary, variant = AppButtonVariant.Ghost)
+            Text(title, modifier = Modifier.semantics { heading() }, color = colors.foreground, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            if (description != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(description, color = colors.mutedForeground, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            }
+            if (content != null) {
+                Spacer(Modifier.height(16.dp))
+                content()
+            }
+            if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.height(16.dp))
+                AppButton(text = actionLabel, onClick = onAction, leadingIcon = actionIcon)
+            }
+            if (secondaryLabel != null && onSecondary != null) {
+                Spacer(Modifier.height(8.dp))
+                AppButton(text = secondaryLabel, onClick = onSecondary, variant = AppButtonVariant.Ghost)
+            }
         }
     }
-}
-
-@Composable
-fun Skeleton(
-    modifier: Modifier = Modifier,
-    height: Dp = 16.dp,
-    radius: Dp = FlesTheme.radius.md
-) {
-    val alpha by rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 0.5f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
-        label = "skeletonAlpha"
-    )
-    Box(
-        modifier = modifier
-            .height(height)
-            .clip(RoundedCornerShape(radius))
-            .background(FlesTheme.colors.muted.withAlpha(alpha))
-    )
-}
-
-@Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier = modifier,
-        color = FlesTheme.colors.foreground,
-        style = MaterialTheme.typography.titleMedium,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
-    )
 }

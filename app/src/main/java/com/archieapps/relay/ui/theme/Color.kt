@@ -138,6 +138,14 @@ val DarkFlesColors = FlesColors(
 
 fun Color.withAlpha(alpha: Float): Color = copy(alpha = alpha)
 
+private val DefaultFolderColor = Color(0xFF3390EC)
+
+fun folderColor(value: String?): Color {
+    val hex = value?.removePrefix("#")?.takeIf { it.length == 6 || it.length == 8 } ?: return DefaultFolderColor
+    val argb = if (hex.length == 6) "FF$hex" else hex
+    return argb.toLongOrNull(16)?.let { Color(it) } ?: DefaultFolderColor
+}
+
 fun contrastRatio(a: Color, b: Color): Float {
     val first = a.luminance() + 0.05f
     val second = b.luminance() + 0.05f

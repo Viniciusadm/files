@@ -58,7 +58,8 @@ fun AppIconButton(
     touchSize: Dp = FlesTheme.icon.touch,
     enabled: Boolean = true,
     busy: Boolean = false,
-    interactive: Boolean = true
+    interactive: Boolean = true,
+    disabledTint: Color = FlesTheme.colors.mutedForeground
 ) {
     val action = if (interactive) {
         Modifier
@@ -79,7 +80,7 @@ fun AppIconButton(
             contentAlignment = Alignment.Center
         ) {
             if (busy) CircularProgressIndicator(modifier = Modifier.size(iconSize), strokeWidth = 2.dp, color = tint)
-            else Icon(icon, null, modifier = Modifier.size(iconSize).alpha(if (enabled) 1f else 0.5f), tint = tint)
+            else Icon(icon, null, modifier = Modifier.size(iconSize), tint = if (enabled) tint else disabledTint)
         }
     }
 }
@@ -104,7 +105,8 @@ fun MediaIconButton(
         container = Color.White.withAlpha(if (active) 0.28f else 0.12f),
         iconSize = iconSize,
         enabled = enabled,
-        busy = busy
+        busy = busy,
+        disabledTint = Color.White.withAlpha(0.75f)
     )
 }
 
@@ -122,8 +124,12 @@ fun AppChip(
     contentColor: Color = FlesTheme.colors.mutedForeground
 ) {
     val colors = FlesTheme.colors
-    val background by animateColorAsState(if (selected) colors.primaryFill else container, label = "chipBackground")
-    val foreground = if (selected) colors.primaryForeground else contentColor
+    val background by animateColorAsState(if (selected && enabled) colors.primaryFill else container, label = "chipBackground")
+    val foreground = when {
+        !enabled -> colors.mutedForeground
+        selected -> colors.primaryForeground
+        else -> contentColor
+    }
     val action = if (toggle) {
         Modifier.toggleable(value = selected, enabled = enabled, role = Role.Checkbox) { onClick() }
     } else {
@@ -143,7 +149,6 @@ fun AppChip(
                 .height(40.dp)
                 .clip(CircleShape)
                 .background(background)
-                .alpha(if (enabled) 1f else 0.5f)
                 .padding(horizontal = if (iconOnly) 10.dp else 14.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically

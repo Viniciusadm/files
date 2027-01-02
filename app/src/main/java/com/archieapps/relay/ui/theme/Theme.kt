@@ -16,14 +16,6 @@ object FlesTheme {
         @Composable get() = LocalFlesColors.current
 
     object radius {
-        val sm = 8.dp
-        val md = 10.dp
-        val lg = 12.dp
-        val xl = 16.dp
-        val x2l = 20.dp
-        val x3l = 24.dp
-        val x4l = 28.dp
-        val full = 9999.dp
         val small = 12.dp
         val medium = 20.dp
         val large = 28.dp

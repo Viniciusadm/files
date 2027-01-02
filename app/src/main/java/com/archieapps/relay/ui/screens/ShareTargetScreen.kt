@@ -100,9 +100,7 @@ fun ShareTargetScreen(
                 items(flattenChannelTree(state.channels), key = { it.channel.id }) { item ->
                     FolderListItem(
                         channel = item.channel,
-                        active = false,
                         depth = item.depth,
-                        horizontalPadding = FlesTheme.space.sm,
                         onClick = {
                             if (!state.sending) onSend(item.channel.id)
                         }

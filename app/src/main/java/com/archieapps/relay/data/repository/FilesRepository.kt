@@ -6,7 +6,6 @@ import com.archieapps.relay.ui.model.FileKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)

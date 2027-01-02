@@ -382,7 +382,6 @@ private fun AuthenticatedNavHost(
                     channels = allChannels,
                     attachmentIo = appContainer.attachmentIo,
                     keyConfigured = keyConfigured,
-                    onOpenSettings = openSettings,
                     onBack = { navController.popBackStack() },
                     onDeleteThread = { threadViewModel.deleteThread { navController.popBackStack() } },
                     onRenameThread = { newName -> threadViewModel.renameThread(newName) },
