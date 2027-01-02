@@ -21,11 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.archieapps.relay.security.PIN_LENGTH
 import com.archieapps.relay.security.PinPad
 import com.archieapps.relay.ui.components.AppButton
+import com.archieapps.relay.ui.components.AppDialog
 import com.archieapps.relay.ui.components.AppButtonVariant
 import com.archieapps.relay.ui.components.ScreenHeader
 import com.archieapps.relay.ui.theme.FlesTheme
@@ -191,19 +190,17 @@ fun SecureFoldersScreen(
     }
 
     if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            containerColor = colors.card,
-            title = { Text("Esqueceu o PIN?", color = colors.foreground) },
-            text = { Text("Sem o PIN não dá para abrir as pastas seguras. Para criar um novo, todas elas e os arquivos dentro serão apagados para sempre.", color = colors.mutedForeground) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmReset = false
-                    onPinChange("")
-                    resetting = true
-                }) { Text("Criar PIN novo", color = colors.destructive) }
-            },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancelar", color = colors.mutedForeground) } }
+        AppDialog(
+            title = "Esqueceu o PIN?",
+            onDismiss = { confirmReset = false },
+            text = "Sem o PIN não dá para abrir as pastas seguras. Para criar um novo, todas elas e os arquivos dentro serão apagados para sempre.",
+            confirmLabel = "Criar PIN novo",
+            destructive = true,
+            onConfirm = {
+                confirmReset = false
+                onPinChange("")
+                resetting = true
+            }
         )
     }
 }

@@ -31,13 +31,16 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -320,19 +323,21 @@ fun RenameChannelDialog(
     onConfirm: (String) -> Unit
 ) {
     var name by remember { mutableStateOf(currentName) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Renomear pasta") },
-        text = {
-            AppInput(name, { name = it }, "Nome da pasta")
-        },
-        confirmButton = {
-            AppButton(
-                "Salvar",
-                enabled = name.trim().isNotBlank() && name.trim() != currentName,
-                onClick = { onConfirm(name.trim()) }
-            )
-        },
-        dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = onClose) }
-    )
+    val canSave = name.trim().isNotBlank() && name.trim() != currentName
+    AppDialog(
+        title = "Renomear pasta",
+        onDismiss = onClose,
+        confirmLabel = "Salvar",
+        confirmEnabled = canSave,
+        onConfirm = { onConfirm(name.trim()) }
+    ) {
+        AppInput(
+            name,
+            { name = it },
+            "Nome da pasta",
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (canSave) onConfirm(name.trim()) })
+        )
+    }
 }

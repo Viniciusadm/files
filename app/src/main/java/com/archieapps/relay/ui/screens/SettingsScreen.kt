@@ -31,11 +31,10 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +55,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.archieapps.relay.security.BiometricAvailability
+import com.archieapps.relay.ui.components.AppDialog
 import com.archieapps.relay.ui.components.CreateChannelDialog
+import com.archieapps.relay.ui.components.InlineNotice
 import com.archieapps.relay.ui.components.IconButtonBox
 import com.archieapps.relay.ui.theme.FlesTheme
 
@@ -137,18 +138,16 @@ fun SettingsScreen(
         VoiceWebhookDialog(onCreate = onCreateVoiceWebhook, onDismiss = { voiceDialog = false })
     }
     if (logoutDialog) {
-        AlertDialog(
-            onDismissRequest = { logoutDialog = false },
-            containerColor = colors.card,
-            title = { Text("Sair da conta?", color = colors.foreground) },
-            text = { Text("A chave de criptografia será removida deste aparelho. Para ler seus arquivos de novo, você vai precisar dela.", color = colors.mutedForeground) },
-            confirmButton = {
-                TextButton(onClick = {
-                    logoutDialog = false
-                    onLogout()
-                }) { Text("Sair", color = colors.destructive) }
-            },
-            dismissButton = { TextButton(onClick = { logoutDialog = false }) { Text("Cancelar", color = colors.mutedForeground) } }
+        AppDialog(
+            title = "Sair da conta?",
+            onDismiss = { logoutDialog = false },
+            text = "A chave de criptografia será removida deste aparelho. Para ler seus arquivos de novo, você vai precisar dela.",
+            confirmLabel = "Sair",
+            destructive = true,
+            onConfirm = {
+                logoutDialog = false
+                onLogout()
+            }
         )
     }
     if (appLockDialog) {
@@ -176,47 +175,36 @@ private fun AppLockDialog(
     onEnable: () -> Unit,
     onDisable: () -> Unit
 ) {
-    val colors = FlesTheme.colors
     val available = availability == BiometricAvailability.Available
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = { Text("Bloqueio do aplicativo", color = colors.foreground) },
-        text = {
-            Text(
-                text = when {
-                    !available && !enabled -> when (availability) {
-                        BiometricAvailability.NoneEnrolled ->
-                            "Configure biometria, PIN, senha ou padrão de desbloqueio nas Configurações do sistema para usar este recurso."
-                        BiometricAvailability.NoHardware ->
-                            "Este dispositivo não possui autenticação biométrica disponível."
-                        else ->
-                            "Autenticação do dispositivo indisponível no momento."
-                    }
-                    enabled ->
-                        "Ao desativar, o aplicativo não exigirá mais autenticação local ao abrir."
-                    else ->
-                        "Ao ativar, o aplicativo exigirá biometria ou credencial do dispositivo para ser aberto."
-                },
-                color = colors.mutedForeground
-            )
-        },
-        confirmButton = {
-            when {
-                enabled -> TextButton(onClick = onDisable) {
-                    Text("Desativar", color = colors.destructive)
-                }
-                available -> TextButton(onClick = onEnable) {
-                    Text("Ativar", color = colors.primary)
-                }
-                else -> TextButton(onClick = onDismiss) {
-                    Text("Entendi", color = colors.primary)
-                }
+    AppDialog(
+        title = "Bloqueio do aplicativo",
+        onDismiss = onDismiss,
+        text = when {
+            !available && !enabled -> when (availability) {
+                BiometricAvailability.NoneEnrolled ->
+                    "Configure biometria, PIN, senha ou padrão de desbloqueio nas Configurações do sistema para usar este recurso."
+                BiometricAvailability.NoHardware ->
+                    "Este dispositivo não possui autenticação biométrica disponível."
+                else ->
+                    "Autenticação do dispositivo indisponível no momento."
             }
+            enabled ->
+                "Ao desativar, o aplicativo não exigirá mais autenticação local ao abrir."
+            else ->
+                "Ao ativar, o aplicativo exigirá biometria ou credencial do dispositivo para ser aberto."
         },
-        dismissButton = if (enabled || available) {
-            { TextButton(onClick = onDismiss) { Text("Cancelar", color = colors.mutedForeground) } }
-        } else null
+        confirmLabel = when {
+            enabled -> "Desativar"
+            available -> "Ativar"
+            else -> "Entendi"
+        },
+        onConfirm = when {
+            enabled -> onDisable
+            available -> onEnable
+            else -> onDismiss
+        },
+        destructive = enabled,
+        dismissLabel = if (enabled || available) "Cancelar" else null
     )
 }
 
@@ -303,52 +291,44 @@ private fun VoiceWebhookDialog(onCreate: suspend () -> VoiceWebhook, onDismiss: 
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val result = created
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = { Text("Gravador de Voz", color = colors.foreground) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (result == null) {
-                    Text(
-                        "Cria um token que só serve para receber gravações. No Gravador de Voz, em Ajustes → Webhook, cole o endereço e o token. As gravações chegam na pasta Gravações, criptografadas por este aparelho.",
-                        color = colors.mutedForeground
-                    )
-                } else {
-                    Text("Endereço", color = colors.foreground, fontWeight = FontWeight.SemiBold)
-                    SelectionContainer { Text(result.url, color = colors.mutedForeground) }
-                    Text("Token", color = colors.foreground, fontWeight = FontWeight.SemiBold)
-                    SelectionContainer { Text(result.token, color = colors.mutedForeground) }
-                    Text("O token só aparece agora. Guarde-o no Gravador de Voz antes de fechar.", color = colors.mutedForeground, fontSize = 13.sp)
-                }
-                error?.let { Text(it, color = colors.destructive) }
-            }
-        },
-        confirmButton = {
-            if (result == null) {
-                TextButton(enabled = !busy, onClick = {
-                    busy = true
-                    error = null
-                    scope.launch {
-                        runCatching { onCreate() }
-                            .onSuccess { created = it }
-                            .onFailure { error = it.message ?: "Não deu para criar o token." }
-                        busy = false
-                    }
-                }) { Text(if (busy) "Criando…" else "Criar token", color = colors.primary) }
+    AppDialog(
+        title = "Gravador de Voz",
+        onDismiss = onDismiss,
+        text = if (result == null) "Cria um token que só serve para receber gravações. No Gravador de Voz, em Ajustes → Webhook, cole o endereço e o token. As gravações chegam na pasta Gravações, criptografadas por este aparelho." else null,
+        confirmLabel = if (result == null) "Criar token" else "Copiar token",
+        confirmLoading = busy,
+        onConfirm = {
+            if (result != null) {
+                clipboard.setText(AnnotatedString(result.token))
             } else {
-                TextButton(onClick = { clipboard.setText(AnnotatedString(result.token)) }) { Text("Copiar token", color = colors.primary) }
-            }
-        },
-        dismissButton = {
-            if (result == null) {
-                TextButton(onClick = onDismiss) { Text("Cancelar", color = colors.mutedForeground) }
-            } else {
-                Row {
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(result.url)) }) { Text("Copiar endereço", color = colors.primary) }
-                    TextButton(onClick = onDismiss) { Text("Fechar", color = colors.mutedForeground) }
+                busy = true
+                error = null
+                scope.launch {
+                    runCatching { onCreate() }
+                        .onSuccess { created = it }
+                        .onFailure { error = it.message ?: "Não deu para criar o token." }
+                    busy = false
                 }
             }
+        },
+        dismissLabel = if (result == null) "Cancelar" else "Fechar",
+        extraLabel = if (result != null) "Copiar endereço" else null,
+        onExtra = { result?.let { clipboard.setText(AnnotatedString(it.url)) } }
+    ) {
+        if (result != null) {
+            WebhookValue("Endereço", result.url)
+            WebhookValue("Token", result.token)
+            Text("O token só aparece agora. Guarde-o no Gravador de Voz antes de fechar.", color = colors.mutedForeground, style = MaterialTheme.typography.bodySmall)
         }
-    )
+        error?.let { InlineNotice(it) }
+    }
+}
+
+@Composable
+private fun WebhookValue(label: String, value: String) {
+    val colors = FlesTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(FlesTheme.space.xs)) {
+        Text(label, color = colors.foreground, style = MaterialTheme.typography.titleSmall)
+        SelectionContainer { Text(value, color = colors.mutedForeground, style = MaterialTheme.typography.bodyMedium) }
+    }
 }

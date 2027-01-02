@@ -61,14 +61,16 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.collectAsState
 import com.archieapps.relay.data.repository.DownloadStatus
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -767,31 +769,29 @@ fun RenameFileDialog(
     onConfirm: (String) -> Unit
 ) {
     var value by remember(initialName) { mutableStateOf(initialName) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Renomear arquivo") },
-        text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            AppButton(
-                text = "Salvar",
-                onClick = {
-                    val trimmed = value.trim()
-                    if (trimmed.isNotBlank()) {
-                        onConfirm(trimmed)
-                        onClose()
-                    }
-                }
-            )
-        },
-        dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = onClose) }
-    )
+    val save = {
+        val trimmed = value.trim()
+        if (trimmed.isNotBlank()) {
+            onConfirm(trimmed)
+            onClose()
+        }
+    }
+    AppDialog(
+        title = "Renomear arquivo",
+        onDismiss = onClose,
+        confirmLabel = "Salvar",
+        confirmEnabled = value.isNotBlank(),
+        onConfirm = save
+    ) {
+        AppInput(
+            value,
+            { value = it },
+            "Nome do arquivo",
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { save() })
+        )
+    }
 }
 
 @Composable
@@ -801,18 +801,16 @@ fun ConfirmDeleteDialog(
     onClose: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = {
-            AppButton(
-                text = "Excluir",
-                variant = AppButtonVariant.Destructive,
-                onClick = { onClose(); onConfirm() }
-            )
-        },
-        dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = onClose) }
+    AppDialog(
+        title = title,
+        onDismiss = onClose,
+        text = message,
+        confirmLabel = "Excluir",
+        destructive = true,
+        onConfirm = {
+            onClose()
+            onConfirm()
+        }
     )
 }
 
@@ -855,108 +853,98 @@ fun FileDetailsDialog(
         previewLoading = false
     }
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
+    AppDialogSurface(onDismiss = onClose, title = file.name, maxWidth = 560.dp) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 560.dp)
-                .padding(16.dp),
-            shape = RoundedCornerShape(FlesTheme.radius.x2l),
-            color = colors.card,
-            border = BorderStroke(1.dp, colors.border)
+                .fillMaxWidth()
+                .heightIn(max = 720.dp)
+                .verticalScroll(scrollState)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 720.dp)
-                    .padding(16.dp)
-                    .verticalScroll(scrollState),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FileIconBadge(file.kind)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(file.name, color = colors.foreground, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(kindStyle(file.kind).label, color = colors.mutedForeground, fontSize = 12.sp)
-                    }
-                    IconButtonBox(Icons.Filled.Close, onClick = onClose, size = 34.dp, iconSize = 18.dp, contentDescription = "Fechar")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FileIconBadge(file.kind)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(file.name, color = colors.foreground, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(kindStyle(file.kind).label, color = colors.mutedForeground, style = MaterialTheme.typography.bodySmall)
                 }
+                AppIconButton(Icons.Filled.Close, "Fechar", onClick = onClose)
+            }
 
-                FilePreviewPanel(
-                    file = file,
-                    localFile = localFile,
-                    previewText = previewText,
-                    loading = previewLoading,
-                    error = previewError,
-                    audio = rememberAudioPlayback(if (file.kind == FileKind.Audio) localFile?.let { android.net.Uri.fromFile(it).toString() } else null),
-                    audioLoading = opening,
-                    onPlayVideo = if (file.kind == FileKind.Video || file.kind == FileKind.Audio) {
-                        {
-                            if (localFile != null) {
-                                if (file.kind == FileKind.Video) videoPlayerOpen = true
-                            } else if (!opening) {
-                                opening = true
-                                openError = null
-                                scope.launch {
-                                    runCatching { onEnsureLocalFile(file) }
-                                        .onSuccess {
-                                            localFile = it
-                                            if (file.kind == FileKind.Video) videoPlayerOpen = true
-                                        }
-                                        .onFailure { openError = it.message ?: if (file.kind == FileKind.Audio) "Falha ao carregar áudio" else "Falha ao carregar vídeo" }
-                                    opening = false
-                                }
-                            }
-                        }
-                    } else null
-                )
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FileDetailRow("Tamanho", formatBytes(file.size))
-                    FileDetailRow("Pasta", file.folderName)
-                    FileDetailRow("Data", formatDate(file.createdAt))
-                    FileDetailRow("Formato", file.mimeType.ifBlank { "application/octet-stream" })
-                    FileDetailRow("Estado", file.syncStatus.label())
-                    file.lastError?.takeIf { it.isNotBlank() }?.let { FileDetailRow("Erro", it, error = true) }
-                    openError?.let { FileDetailRow("Abertura", it, error = true) }
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppButton(
-                        text = "Salvar",
-                        onClick = {
-                            if (!saving) {
-                                saving = true
-                                exporter.save(listOf(file.toExport { localFile ?: onEnsureLocalFile(it) })) { saving = false }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                        variant = AppButtonVariant.Secondary,
-                        loading = saving,
-                        leadingIcon = Icons.Filled.Download
-                    )
-                    AppButton(
-                        text = "Abrir",
-                        onClick = {
-                            if (opening) return@AppButton
+            FilePreviewPanel(
+                file = file,
+                localFile = localFile,
+                previewText = previewText,
+                loading = previewLoading,
+                error = previewError,
+                audio = rememberAudioPlayback(if (file.kind == FileKind.Audio) localFile?.let { android.net.Uri.fromFile(it).toString() } else null),
+                audioLoading = opening,
+                onPlayVideo = if (file.kind == FileKind.Video || file.kind == FileKind.Audio) {
+                    {
+                        if (localFile != null) {
+                            if (file.kind == FileKind.Video) videoPlayerOpen = true
+                        } else if (!opening) {
                             opening = true
                             openError = null
                             scope.launch {
-                                runCatching {
-                                    val loaded = localFile ?: onEnsureLocalFile(file)
-                                    localFile = loaded
-                                    onOpenFile(file, loaded)
-                                }.onFailure {
-                                    openError = it.message ?: "Falha ao abrir arquivo"
-                                }
+                                runCatching { onEnsureLocalFile(file) }
+                                    .onSuccess {
+                                        localFile = it
+                                        if (file.kind == FileKind.Video) videoPlayerOpen = true
+                                    }
+                                    .onFailure { openError = it.message ?: if (file.kind == FileKind.Audio) "Falha ao carregar áudio" else "Falha ao carregar vídeo" }
                                 opening = false
                             }
-                        },
-                        modifier = Modifier.weight(1f),
-                        loading = opening,
-                        leadingIcon = Icons.AutoMirrored.Filled.OpenInNew
-                    )
-                }
+                        }
+                    }
+                } else null
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FileDetailRow("Tamanho", formatBytes(file.size))
+                FileDetailRow("Pasta", file.folderName)
+                FileDetailRow("Data", formatDate(file.createdAt))
+                FileDetailRow("Formato", file.mimeType.ifBlank { "application/octet-stream" })
+                FileDetailRow("Estado", file.syncStatus.label())
+                file.lastError?.takeIf { it.isNotBlank() }?.let { FileDetailRow("Erro", it, error = true) }
+                openError?.let { FileDetailRow("Abertura", it, error = true) }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppButton(
+                    text = "Salvar",
+                    onClick = {
+                        if (!saving) {
+                            saving = true
+                            exporter.save(listOf(file.toExport { localFile ?: onEnsureLocalFile(it) })) { saving = false }
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    variant = AppButtonVariant.Secondary,
+                    loading = saving,
+                    leadingIcon = Icons.Filled.Download
+                )
+                AppButton(
+                    text = "Abrir",
+                    onClick = {
+                        if (opening) return@AppButton
+                        opening = true
+                        openError = null
+                        scope.launch {
+                            runCatching {
+                                val loaded = localFile ?: onEnsureLocalFile(file)
+                                localFile = loaded
+                                onOpenFile(file, loaded)
+                            }.onFailure {
+                                openError = it.message ?: "Falha ao abrir arquivo"
+                            }
+                            opening = false
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    loading = opening,
+                    leadingIcon = Icons.AutoMirrored.Filled.OpenInNew
+                )
             }
         }
     }
@@ -1087,13 +1075,12 @@ private fun FilePreviewPanel(
 private fun FileDetailRow(label: String, value: String, error: Boolean = false) {
     val colors = FlesTheme.colors
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, modifier = Modifier.width(78.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(label, modifier = Modifier.width(78.dp), color = colors.mutedForeground, style = MaterialTheme.typography.labelMedium)
         Text(
             value,
             modifier = Modifier.weight(1f),
             color = if (error) colors.destructive else colors.foreground,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )

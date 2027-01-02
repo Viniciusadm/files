@@ -77,11 +77,15 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -210,12 +214,11 @@ fun ChatHeader(
         }
     }
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Excluir pasta?") },
-            text = { Text("A pasta e tudo o que está nela serão removidos. Esta ação não pode ser desfeita.") },
-            confirmButton = { AppButton("Excluir", variant = AppButtonVariant.Destructive, onClick = { confirmDelete = false; onDeleteClick() }) },
-            dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = { confirmDelete = false }) }
+        ConfirmDeleteDialog(
+            title = "Excluir pasta?",
+            message = "A pasta e tudo o que está nela serão removidos. Esta ação não pode ser desfeita.",
+            onClose = { confirmDelete = false },
+            onConfirm = onDeleteClick
         )
     }
 }
@@ -394,12 +397,11 @@ fun MessageBubble(
         }
     }
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Excluir mensagem?") },
-            text = { Text("A mensagem e os anexos dela serão removidos.") },
-            confirmButton = { AppButton("Excluir", variant = AppButtonVariant.Destructive, onClick = { confirmDelete = false; onDelete(message.id) }) },
-            dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = { confirmDelete = false }) }
+        ConfirmDeleteDialog(
+            title = "Excluir mensagem?",
+            message = "A mensagem e os anexos dela serão removidos.",
+            onClose = { confirmDelete = false },
+            onConfirm = { onDelete(message.id) }
         )
     }
     if (moveOpen) {
@@ -1494,121 +1496,49 @@ private fun CreateListDialog(onClose: () -> Unit, onCreate: (String, List<String
     val items = remember { mutableStateListOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val colors = FlesTheme.colors
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.withAlpha(0.4f))
-                .padding(16.dp)
-                .clickable(onClick = onClose),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 448.dp)
-                    .shadow(3.dp, RoundedCornerShape(FlesTheme.radius.xl))
-                    .clip(RoundedCornerShape(FlesTheme.radius.xl))
-                    .background(colors.background)
-                    .border(BorderStroke(0.5.dp, colors.border), RoundedCornerShape(FlesTheme.radius.xl))
-                    .clickable(enabled = false) {}
-                    .padding(16.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ListAlt, null, modifier = Modifier.size(20.dp), tint = colors.primary)
-                    Text("Nova lista", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                Text(
-                    "Crie um checklist com vários itens. Você poderá marcar e reordenar depois.",
-                    color = colors.mutedForeground,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                    Text("Título (opcional)", color = colors.foreground, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    ListTextInput(value = title, onValueChange = { title = it }, placeholder = "Ex.: Lista de compras", modifier = Modifier.fillMaxWidth())
-                }
-                Text("Itens", color = colors.foreground, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 280.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items.forEachIndexed { index, value ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("${index + 1}.", color = colors.mutedForeground, fontSize = 14.sp, textAlign = TextAlign.End, modifier = Modifier.width(20.dp))
-                            ListTextInput(
-                                value = value,
-                                onValueChange = { items[index] = it },
-                                placeholder = "Item ${index + 1}",
-                                modifier = Modifier.weight(1f),
-                                onSubmit = {
-                                    if (index == items.lastIndex) items.add("")
-                                }
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(FlesTheme.radius.md))
-                                    .clickable(enabled = items.size > 1) {
-                                        if (items.size > 1) items.removeAt(index)
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Filled.Close, null, modifier = Modifier.size(16.dp), tint = colors.mutedForeground.withAlpha(if (items.size > 1) 1f else 0.3f))
-                            }
-                        }
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(FlesTheme.radius.md))
-                        .clickable { items.add("") }
-                        .padding(horizontal = 6.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(Icons.Filled.Add, null, modifier = Modifier.size(14.dp), tint = colors.mutedForeground)
-                    Text("Adicionar item", color = colors.mutedForeground, fontSize = 13.sp)
-                }
-                if (error != null) {
-                    Text(error.orEmpty(), color = colors.destructive, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                }
-                Row(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(FlesTheme.radius.md))
-                            .clickable(onClick = onClose)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Cancelar", color = colors.foreground, fontSize = 14.sp)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(FlesTheme.radius.md))
-                            .background(colors.primaryFill)
-                            .clickable {
-                                val filled = items.map { it.trim() }.filter { it.isNotBlank() }
-                                if (filled.isEmpty()) {
-                                    error = "Adicione ao menos um item"
-                                    return@clickable
-                                }
-                                error = null
-                                onCreate(title.trim(), filled)
-                                onClose()
-                            }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Criar lista", color = colors.primaryForeground, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                }
+    AppDialog(
+        title = "Nova lista",
+        onDismiss = onClose,
+        text = "Crie um checklist com vários itens. Você poderá marcar e reordenar depois.",
+        confirmLabel = "Criar lista",
+        onConfirm = {
+            val filled = items.map { it.trim() }.filter { it.isNotBlank() }
+            if (filled.isEmpty()) {
+                error = "Adicione ao menos um item"
+            } else {
+                error = null
+                onCreate(title.trim(), filled)
+                onClose()
             }
         }
+    ) {
+        AppInput(title, { title = it }, "Ex.: Lista de compras", modifier = Modifier.fillMaxWidth(), label = "Título (opcional)")
+        Text("Itens", color = colors.foreground, style = MaterialTheme.typography.titleSmall)
+        items.forEachIndexed { index, value ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppInput(
+                    value,
+                    { items[index] = it },
+                    "Item ${index + 1}",
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(
+                        onNext = {
+                            if (index == items.lastIndex) items.add("") else defaultKeyboardAction(ImeAction.Next)
+                        }
+                    )
+                )
+                AppIconButton(
+                    Icons.Filled.Close,
+                    "Remover item ${index + 1}",
+                    onClick = { if (items.size > 1) items.removeAt(index) },
+                    tint = colors.mutedForeground,
+                    enabled = items.size > 1
+                )
+            }
+        }
+        AppButton("Adicionar item", onClick = { items.add("") }, variant = AppButtonVariant.Ghost, leadingIcon = Icons.Filled.Add, compact = true)
+        error?.let { InlineNotice(it) }
     }
 }
 
@@ -1616,18 +1546,19 @@ private fun CreateListDialog(onClose: () -> Unit, onCreate: (String, List<String
 fun MoveMessageDialog(channels: List<Channel>, onClose: () -> Unit, onMove: (String) -> Unit) {
     val hiddenIds = remember(channels) { hiddenFolderIds(channels) }
     val ordered = remember(channels, hiddenIds) { channels.sortedBy { it.id in hiddenIds } }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Mover para") },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (channels.isEmpty()) Text("Nenhuma outra pasta disponível.")
-                ordered.forEach { channel -> FolderListItem(channel = channel, active = false, onClick = { onMove(channel.id) }, subtitle = if (channel.id in hiddenIds) "Oculta" else null) }
+    AppDialog(
+        title = "Mover para",
+        onDismiss = onClose,
+        text = if (channels.isEmpty()) "Nenhuma outra pasta disponível." else null,
+        scrollable = false,
+        contentPadding = FlesTheme.space.md
+    ) {
+        LazyColumn(modifier = Modifier.fillMaxWidth()) {
+            items(ordered, key = { it.id }) { channel ->
+                FolderListItem(channel = channel, active = false, onClick = { onMove(channel.id) }, subtitle = if (channel.id in hiddenIds) "Oculta" else null)
             }
-        },
-        confirmButton = {},
-        dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = onClose) }
-    )
+        }
+    }
 }
 
 @Composable
