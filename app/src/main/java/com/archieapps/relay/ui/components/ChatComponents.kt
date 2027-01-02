@@ -727,6 +727,7 @@ private fun AudioAttachmentPlayer(attachment: Attachment, ready: Boolean, onDown
         loading = loading,
         enabled = ready,
         foreground = colors.bubbleOwnForeground,
+        accent = colors.bubbleOwnForeground,
         modifier = Modifier.padding(start = FlesTheme.space.sm, bottom = FlesTheme.space.sm),
         onPlayRequest = {
             if (!loading) {
