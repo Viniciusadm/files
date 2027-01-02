@@ -7,25 +7,15 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,26 +24,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.archieapps.relay.ui.model.FileItem
 import com.archieapps.relay.ui.model.FileKind
+import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.withAlpha
-import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -87,7 +72,8 @@ fun MediaPagerOverlay(
     }
 
     val exporter = rememberFileExporter()
-    var exporting by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onClose,
@@ -127,64 +113,39 @@ fun MediaPagerOverlay(
 
             if (controlsVisible) {
                 val currentFile = files.getOrNull(currentPage)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color.Black.withAlpha(0.4f))
-                        .statusBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .align(Alignment.TopCenter),
-                    verticalAlignment = Alignment.CenterVertically
+                MediaTopBar(
+                    title = currentFile?.name.orEmpty(),
+                    subtitle = "${currentPage + 1} de ${files.size}",
+                    onClose = onClose,
+                    modifier = Modifier.align(Alignment.TopCenter)
                 ) {
-                    Text(
-                        currentFile?.name.orEmpty(),
-                        modifier = Modifier.weight(1f),
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "${currentPage + 1}/${files.size}",
-                        color = Color.White.withAlpha(0.75f),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
                     if (currentFile != null) {
                         val exports = listOf(currentFile.toExport(onEnsureLocalFile))
-                        Spacer(Modifier.width(8.dp))
-                        PlayerControlButton(
+                        MediaIconButton(
+                            Icons.Filled.Share,
+                            "Compartilhar",
                             onClick = {
-                                if (exporting) return@PlayerControlButton
-                                exporting = true
-                                exporter.share(exports) { exporting = false }
-                            }
-                        ) {
-                            Icon(Icons.Filled.Share, "Compartilhar", tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        PlayerControlButton(
+                                sharing = true
+                                exporter.share(exports) { sharing = false }
+                            },
+                            enabled = !saving,
+                            busy = sharing
+                        )
+                        MediaIconButton(
+                            Icons.Filled.Download,
+                            "Salvar na galeria",
                             onClick = {
-                                if (exporting) return@PlayerControlButton
-                                exporting = true
-                                exporter.save(exports) { exporting = false }
-                            }
-                        ) {
-                            if (exporting) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
-                            } else {
-                                Icon(Icons.Filled.Download, "Salvar na galeria", tint = Color.White, modifier = Modifier.size(20.dp))
+                                saving = true
+                                exporter.save(exports) { saving = false }
+                            },
+                            enabled = !sharing,
+                            busy = saving
+                        )
+                        if (LocalFileActions.current != null) {
+                            Box(modifier = Modifier.size(FlesTheme.icon.touch), contentAlignment = Alignment.Center) {
+                                FileMoreButton(file = currentFile, tint = Color.White, background = Color.White.withAlpha(0.12f))
                             }
                         }
-                    }
-                    if (currentFile != null && LocalFileActions.current != null) {
-                        Spacer(Modifier.width(8.dp))
-                        FileMoreButton(file = currentFile, tint = Color.White, background = Color.White.withAlpha(0.12f))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    PlayerControlButton(onClick = onClose) {
-                        Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(22.dp))
                     }
                 }
             }
@@ -254,7 +215,7 @@ private fun MediaPage(
                 onTap = onToggleControls,
                 onZoomChange = onZoomChange
             )
-            else -> CenteredMessage("Preview indisponível")
+            else -> CenteredMessage("Prévia indisponível")
         }
     }
 }
@@ -366,15 +327,7 @@ private fun VideoThumbnailPreview(file: FileItem, localPath: String?, onTap: () 
             contentScale = ContentScale.Fit,
             isVideoFrame = true
         )
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(Color.Black.withAlpha(0.45f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(40.dp))
-        }
+        PlayBadge(size = PLAYER_BUTTON, contentDescription = "Vídeo")
     }
 }
 
@@ -383,37 +336,23 @@ private fun BoxScope.DownloadProgressIndicator(attachmentId: String) {
     val center = LocalDownloadCenter.current
     val items = center?.downloads?.collectAsState()?.value
     val fraction = items?.firstOrNull { it.attachmentId == attachmentId }?.fraction
-    Column(
+    LoadingState(
         modifier = Modifier.align(Alignment.Center),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (fraction != null) {
-            CircularProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.size(56.dp),
-                color = Color.White,
-                strokeWidth = 4.dp
-            )
-            Spacer(Modifier.size(12.dp))
-            Text("${(fraction * 100).roundToInt()}%", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        } else {
-            CircularProgressIndicator(
-                modifier = Modifier.size(48.dp),
-                color = Color.White,
-                strokeWidth = 3.dp
-            )
-        }
-    }
+        label = fraction?.let { "${(it * 100).roundToInt()}%" },
+        progress = fraction,
+        color = Color.White,
+        textColor = Color.White
+    )
 }
 
 @Composable
 private fun BoxScope.CenteredMessage(message: String) {
     Text(
         message,
-        modifier = Modifier.align(Alignment.Center).padding(24.dp),
+        modifier = Modifier.align(Alignment.Center).padding(FlesTheme.space.xl),
         color = Color.White,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Bold
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center
     )
 }
 

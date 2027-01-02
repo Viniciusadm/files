@@ -5,19 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GraphicEq
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,11 +44,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
@@ -83,6 +88,7 @@ class AudioPlayback(context: Context, uri: String) {
 
     val shownPositionMs get() = if (scrubbing) scrubPositionMs else positionMs
     val speed get() = SPEED_STEPS[speedIndex]
+    val isPreparing get() = isBuffering && !isPlaying && durationMs == 0L
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
@@ -192,9 +198,9 @@ fun InlineAudioPlayer(
     onPlayRequest: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    foreground: Color = FlesTheme.colors.foreground
+    foreground: Color = FlesTheme.colors.foreground,
+    accent: Color = FlesTheme.colors.primary
 ) {
-    val colors = FlesTheme.colors
     var fullscreen by remember { mutableStateOf(false) }
     var pendingPlay by remember { mutableStateOf(false) }
     LaunchedEffect(playback) {
@@ -203,89 +209,92 @@ fun InlineAudioPlayer(
             playback.play()
         }
     }
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(if (enabled) colors.primaryFill else colors.primaryFill.withAlpha(0.4f))
-                .clickable(enabled = enabled && !loading) {
-                    if (playback == null) {
-                        pendingPlay = true
-                        onPlayRequest()
-                    } else {
-                        playback.toggle()
-                    }
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            val waiting = loading || (playback != null && playback.isBuffering && !playback.isPlaying && playback.durationMs == 0L)
-            when {
-                waiting -> CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                playback?.isPlaying == true -> Icon(Icons.Filled.Pause, "Pausar", tint = Color.White, modifier = Modifier.size(22.dp))
-                else -> Icon(Icons.Filled.PlayArrow, "Tocar", tint = Color.White, modifier = Modifier.size(24.dp))
+    Row(modifier = modifier.fillMaxWidth()) {
+        PlayPauseButton(
+            playing = playback?.isPlaying == true,
+            waiting = loading || playback?.isPreparing == true,
+            enabled = enabled,
+            size = 40.dp,
+            disabledColor = foreground,
+            onClick = {
+                if (playback == null) {
+                    pendingPlay = true
+                    onPlayRequest()
+                } else {
+                    playback.toggle()
+                }
             }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            SeekBar(
-                positionMs = playback?.shownPositionMs ?: 0L,
-                durationMs = playback?.durationMs ?: 0L,
-                onScrubStart = { playback?.startScrub() },
-                onScrubChange = { playback?.scrubTo(it) },
-                onScrubEnd = { playback?.endScrub(it) },
-                color = colors.primary,
-                trackColor = foreground.withAlpha(0.2f)
-            )
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    formatVideoDuration(playback?.shownPositionMs ?: 0L).ifEmpty { "0:00" },
-                    color = foreground.withAlpha(0.75f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    formatVideoDuration(playback?.durationMs ?: 0L),
-                    color = foreground.withAlpha(0.75f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
+        )
+        Spacer(Modifier.width(FlesTheme.space.sm))
+        AudioTimeline(playback, color = accent, foreground = foreground, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(FlesTheme.space.xs))
         if (playback != null) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(FlesTheme.radius.full))
-                    .background(foreground.withAlpha(0.1f))
-                    .clickable { playback.cycleSpeed() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                val speed = playback.speed
-                Text(if (speed % 1f == 0f) "${speed.toInt()}x" else "${speed}x", color = foreground, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-            }
+            SpeedChip(playback.speed, onClick = playback::cycleSpeed, container = foreground.withAlpha(0.1f), contentColor = foreground)
         }
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .clickable(enabled = enabled && !loading) {
-                    if (playback == null) {
-                        pendingPlay = true
-                        onPlayRequest()
-                    }
-                    fullscreen = true
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.Fullscreen, "Tela cheia", tint = foreground.withAlpha(0.8f), modifier = Modifier.size(22.dp))
-        }
+        AppIconButton(
+            Icons.Filled.Fullscreen,
+            "Tela cheia",
+            onClick = {
+                if (playback == null) {
+                    pendingPlay = true
+                    onPlayRequest()
+                }
+                fullscreen = true
+            },
+            tint = foreground,
+            iconSize = FlesTheme.icon.action,
+            enabled = enabled && !loading
+        )
     }
     if (fullscreen && playback != null) {
         AudioPlayerOverlay(title = title, playback = playback, onClose = { fullscreen = false })
+    }
+}
+
+@Composable
+private fun PlayPauseButton(
+    playing: Boolean,
+    waiting: Boolean,
+    onClick: () -> Unit,
+    size: Dp,
+    enabled: Boolean = true,
+    disabledColor: Color = Color.White
+) {
+    val tint = if (enabled) FlesTheme.colors.primaryForeground else disabledColor
+    Box(
+        modifier = Modifier
+            .size(maxOf(size, FlesTheme.icon.touch))
+            .clip(CircleShape)
+            .clickable(enabled = enabled && !waiting, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = if (playing) "Pausar" else "Tocar" },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier.size(size).clip(CircleShape).background(if (enabled) FlesTheme.colors.primaryFill else disabledColor.withAlpha(0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (waiting) CircularProgressIndicator(modifier = Modifier.size(size * 0.45f), color = tint, strokeWidth = 2.dp)
+            else Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = tint, modifier = Modifier.size(size * 0.58f))
+        }
+    }
+}
+
+@Composable
+private fun AudioTimeline(playback: AudioPlayback?, color: Color, foreground: Color, modifier: Modifier = Modifier) {
+    Box(modifier = modifier) {
+        SeekBar(
+            positionMs = playback?.shownPositionMs ?: 0L,
+            durationMs = playback?.durationMs ?: 0L,
+            onScrubStart = { playback?.startScrub() },
+            onScrubChange = { playback?.scrubTo(it) },
+            onScrubEnd = { playback?.endScrub(it) },
+            color = color,
+            trackColor = foreground.withAlpha(0.25f)
+        )
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 34.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(playbackTime(playback?.shownPositionMs ?: 0L), color = foreground, style = MaterialTheme.typography.labelSmall)
+            Text(formatVideoDuration(playback?.durationMs ?: 0L), color = foreground, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
@@ -295,112 +304,41 @@ fun AudioPlayerOverlay(
     playback: AudioPlayback,
     onClose: () -> Unit
 ) {
-    val accent = DarkFlesColors.primary
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .align(Alignment.TopCenter),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Áudio",
-                    modifier = Modifier.weight(1f),
-                    color = Color.White.withAlpha(0.7f),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                PlayerControlButton(onClick = onClose) {
-                    Icon(Icons.Filled.Close, "Fechar", tint = Color.White, modifier = Modifier.size(22.dp))
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(28.dp)
-            ) {
-                Box(
+        Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+            MediaTopBar(title = "Áudio", onClose = onClose)
+            BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                val short = maxHeight < 420.dp
+                Column(
                     modifier = Modifier
-                        .size(132.dp)
-                        .clip(CircleShape)
-                        .background(accent.withAlpha(0.18f)),
-                    contentAlignment = Alignment.Center
+                        .widthIn(max = 520.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight)
+                        .padding(FlesTheme.space.xl),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(if (short) FlesTheme.space.md else FlesTheme.space.xl, Alignment.CenterVertically)
                 ) {
-                    Icon(Icons.Filled.GraphicEq, null, tint = accent, modifier = Modifier.size(64.dp))
-                }
-                Text(
-                    title,
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    lineHeight = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SeekBar(
-                        positionMs = playback.shownPositionMs,
-                        durationMs = playback.durationMs,
-                        onScrubStart = playback::startScrub,
-                        onScrubChange = playback::scrubTo,
-                        onScrubEnd = playback::endScrub
+                    if (!short) LeadingIcon(Icons.Filled.GraphicEq, tone = DarkFlesColors.tones.blue, size = 132.dp, circle = true)
+                    Text(
+                        title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            formatVideoDuration(playback.shownPositionMs).ifEmpty { "0:00" },
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            formatVideoDuration(playback.durationMs),
-                            color = Color.White.withAlpha(0.7f),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(24.dp)
-                ) {
-                    PlayerControlButton(onClick = { playback.skip(-SKIP_MS) }) {
-                        Icon(Icons.Filled.Replay10, "Voltar 10 segundos", tint = Color.White, modifier = Modifier.size(24.dp))
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(76.dp)
-                            .clip(CircleShape)
-                            .background(FlesTheme.colors.primaryFill)
-                            .clickable { playback.toggle() },
-                        contentAlignment = Alignment.Center
+                    AudioTimeline(playback, color = Color.White, foreground = Color.White, modifier = Modifier.fillMaxWidth())
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(FlesTheme.space.xl)
                     ) {
-                        if (playback.isBuffering && !playback.isPlaying && playback.durationMs == 0L) {
-                            CircularProgressIndicator(modifier = Modifier.size(32.dp), color = Color.White, strokeWidth = 3.dp)
-                        } else {
-                            Icon(
-                                if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                if (playback.isPlaying) "Pausar" else "Tocar",
-                                tint = Color.White,
-                                modifier = Modifier.size(40.dp)
-                            )
-                        }
+                        MediaIconButton(Icons.Filled.Replay10, "Voltar 10 segundos", onClick = { playback.skip(-SKIP_MS) })
+                        PlayPauseButton(playing = playback.isPlaying, waiting = playback.isPreparing, onClick = { playback.toggle() }, size = PLAYER_BUTTON)
+                        MediaIconButton(Icons.Filled.Forward10, "Avançar 10 segundos", onClick = { playback.skip(SKIP_MS) })
                     }
-                    PlayerControlButton(onClick = { playback.skip(SKIP_MS) }) {
-                        Icon(Icons.Filled.Forward10, "Avançar 10 segundos", tint = Color.White, modifier = Modifier.size(24.dp))
-                    }
+                    SpeedChip(speed = playback.speed, onClick = playback::cycleSpeed)
                 }
-                SpeedChip(speed = playback.speed, onClick = playback::cycleSpeed)
             }
         }
     }

@@ -2,9 +2,9 @@ package com.archieapps.relay.ui.components
 
 import android.view.ViewGroup
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,18 +15,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,16 +43,20 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -64,6 +64,7 @@ import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.withAlpha
 import kotlinx.coroutines.delay
 
+internal val PLAYER_BUTTON = 72.dp
 internal val SPEED_STEPS = listOf(1f, 1.5f, 2f, 0.5f)
 
 object VideoLoop {
@@ -195,73 +196,38 @@ fun VideoPlayerContent(
             }
         )
 
-        if (isBuffering) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(48.dp).align(Alignment.Center),
-                color = Color.White,
-                strokeWidth = 3.dp
-            )
+        if (isBuffering && !controlsVisible) {
+            LoadingState(modifier = Modifier.align(Alignment.Center), color = Color.White)
         }
 
         if (controlsVisible) {
             if (showTitleBar) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color.Black.withAlpha(0.4f))
-                        .statusBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .align(Alignment.TopCenter),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        title,
-                        modifier = Modifier.weight(1f),
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    PlayerControlButton(onClick = onClose) {
-                        Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                    }
-                }
+                MediaTopBar(title = title, onClose = onClose, modifier = Modifier.align(Alignment.TopCenter))
             }
 
-            Box(
+            PlayBadge(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(72.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.withAlpha(0.45f))
-                    .pointerInput(player) {
-                        detectTapGestures(onTap = {
-                            if (player.playbackState == Player.STATE_ENDED) {
-                                player.seekTo(0)
-                                player.play()
-                            } else if (player.isPlaying) player.pause() else player.play()
-                        })
+                    .semantics { contentDescription = if (isPlaying) "Pausar" else "Tocar" }
+                    .clickable(role = Role.Button) {
+                        if (player.playbackState == Player.STATE_ENDED) {
+                            player.seekTo(0)
+                            player.play()
+                        } else if (player.isPlaying) player.pause() else player.play()
                     },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(40.dp)
-                )
-            }
+                size = PLAYER_BUTTON,
+                icon = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                loading = isBuffering
+            )
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .background(Color.Black.withAlpha(0.45f))
+                    .background(MediaScrim)
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = FlesTheme.space.screen, vertical = FlesTheme.space.sm)
             ) {
                 SeekBar(
                     positionMs = if (scrubbing) scrubPositionMs else positionMs,
@@ -284,28 +250,21 @@ fun VideoPlayerContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        formatVideoDuration(if (scrubbing) scrubPositionMs else positionMs),
+                        "${playbackTime(if (scrubbing) scrubPositionMs else positionMs)} / ${playbackTime(durationMs)}",
+                        modifier = Modifier.weight(1f),
                         color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.labelMedium
                     )
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (VideoLoop.enabled) Color.White.withAlpha(0.28f) else Color.Transparent)
-                            .pointerInput(Unit) { detectTapGestures(onTap = { VideoLoop.enabled = !VideoLoop.enabled }) }
-                            .padding(6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (VideoLoop.enabled) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-                            if (VideoLoop.enabled) "Repetir ligado" else "Repetir desligado",
-                            tint = if (VideoLoop.enabled) Color.White else Color.White.withAlpha(0.6f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
+                    AppChip(
+                        "Repetir",
+                        onClick = { VideoLoop.enabled = !VideoLoop.enabled },
+                        selected = VideoLoop.enabled,
+                        icon = if (VideoLoop.enabled) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                        iconOnly = true,
+                        container = Color.White.withAlpha(0.12f),
+                        contentColor = Color.White
+                    )
+                    Spacer(Modifier.width(FlesTheme.space.sm))
                     SpeedChip(
                         speed = SPEED_STEPS[speedIndex],
                         onClick = {
@@ -313,43 +272,31 @@ fun VideoPlayerContent(
                             player.playbackParameters = PlaybackParameters(SPEED_STEPS[speedIndex])
                         }
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        formatVideoDuration(durationMs),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
                 }
             }
         }
     }
 }
 
-@Composable
-internal fun PlayerControlButton(onClick: () -> Unit, content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.White.withAlpha(0.12f))
-            .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) },
-        contentAlignment = Alignment.Center
-    ) { content() }
-}
+internal fun playbackTime(ms: Long) = formatVideoDuration(ms).ifEmpty { "0:00" }
 
 @Composable
-internal fun SpeedChip(speed: Float, onClick: () -> Unit) {
-    val label = if (speed % 1f == 0f) "${speed.toInt()}x" else "${speed}x"
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(FlesTheme.radius.full))
-            .background(Color.White.withAlpha(0.18f))
-            .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-    ) {
-        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-    }
+internal fun SpeedChip(
+    speed: Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    container: Color = Color.White.withAlpha(0.12f),
+    contentColor: Color = Color.White
+) {
+    val label = if (speed % 1f == 0f) "${speed.toInt()}x" else "${speed}x".replace('.', ',')
+    AppChip(
+        label,
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = "Velocidade $label" },
+        toggle = false,
+        container = container,
+        contentColor = contentColor
+    )
 }
 
 @Composable
@@ -372,7 +319,19 @@ internal fun SeekBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(28.dp)
+            .height(FlesTheme.icon.touch)
+            .semantics {
+                contentDescription = "Posição"
+                stateDescription = "${playbackTime(positionMs)} de ${playbackTime(durationMs)}"
+                progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                if (durationMs > 0L) {
+                    setProgress { target ->
+                        onScrubStart()
+                        onScrubEnd((target.coerceIn(0f, 1f) * durationMs).toLong())
+                        true
+                    }
+                }
+            }
             .onSizeChanged { widthPx = it.width }
             .pointerInput(durationMs) {
                 if (durationMs <= 0L) return@pointerInput
@@ -409,7 +368,7 @@ internal fun SeekBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(3.dp)
-                .clip(RoundedCornerShape(FlesTheme.radius.full))
+                .clip(CircleShape)
                 .background(trackColor)
                 .align(Alignment.Center)
         )
@@ -417,7 +376,7 @@ internal fun SeekBar(
             modifier = Modifier
                 .fillMaxWidth(progress)
                 .height(3.dp)
-                .clip(RoundedCornerShape(FlesTheme.radius.full))
+                .clip(CircleShape)
                 .background(color)
                 .align(Alignment.CenterStart)
         )
