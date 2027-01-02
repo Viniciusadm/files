@@ -126,7 +126,7 @@ fun AppButton(
     }
 }
 
-val ScreenHeaderPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)
+val ScreenHeaderPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
 
 @Composable
 fun ScreenHeader(
@@ -145,7 +145,6 @@ fun ScreenHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(ScreenHeaderPadding)
-            .padding(start = if (root) 8.dp else 0.dp)
             .defaultMinSize(minHeight = 44.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

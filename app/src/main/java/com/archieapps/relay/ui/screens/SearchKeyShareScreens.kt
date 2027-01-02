@@ -1,22 +1,17 @@
 package com.archieapps.relay.ui.screens
 
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -27,23 +22,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,24 +44,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.archieapps.relay.ui.components.AppButton
 import com.archieapps.relay.ui.components.AppButtonVariant
 import com.archieapps.relay.ui.components.AppCard
 import com.archieapps.relay.ui.components.AppInput
-import com.archieapps.relay.ui.components.Badge
+import com.archieapps.relay.ui.components.AppListRow
 import com.archieapps.relay.ui.components.EmptyState
 import com.archieapps.relay.ui.components.FolderAvatar
-import com.archieapps.relay.ui.components.FolderListItem
 import com.archieapps.relay.ui.components.IconButtonBox
 import com.archieapps.relay.ui.components.folderIcon
 import com.archieapps.relay.ui.components.formatDate
-import com.archieapps.relay.ui.components.flattenChannelTree
 import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.withAlpha
 import com.archieapps.relay.ui.viewmodel.KeyUiState
@@ -103,26 +97,22 @@ fun SearchScreen(
             state.error != null -> EmptyState("Erro ao buscar", state.error, modifier = Modifier.fillMaxSize(), icon = Icons.Filled.ErrorOutline)
             state.query.trim().length < 2 -> EmptyState("Buscar nas mensagens", "Digite ao menos 2 letras para procurar em todas as pastas.", modifier = Modifier.fillMaxSize(), icon = Icons.Filled.Search)
             state.results.isEmpty() -> EmptyState("Nada encontrado", "Nenhuma mensagem com “${state.query.trim()}”.", modifier = Modifier.fillMaxSize(), icon = Icons.Filled.Search)
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 24.dp)
+            ) {
                 items(state.results, key = { it.message.id }) { result ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onThreadClick(result.channel.id) }
-                            .border(BorderStroke(0.5.dp, colors.border))
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        FolderAvatar(result.channel.name, result.channel.color, size = 40.dp, icon = folderIcon(result.channel.icon))
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row {
-                                Text(result.channel.name, modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                                Text(formatDate(result.message.createdAt).take(5), color = colors.mutedForeground, fontSize = 12.sp)
-                            }
-                            Text(result.message.content, color = colors.mutedForeground, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    AppListRow(
+                        title = result.channel.name,
+                        onClick = { onThreadClick(result.channel.id) },
+                        subtitle = result.message.content,
+                        subtitleLines = 2,
+                        verticalAlignment = Alignment.Top,
+                        leading = { FolderAvatar(result.channel.name, result.channel.color, size = FlesTheme.icon.leading, icon = folderIcon(result.channel.icon)) },
+                        trailing = {
+                            Text(formatDate(result.message.createdAt).take(5), color = colors.mutedForeground, style = MaterialTheme.typography.labelSmall)
                         }
-                    }
+                    )
                 }
             }
         }

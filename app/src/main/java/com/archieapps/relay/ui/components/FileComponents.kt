@@ -1,48 +1,47 @@
 package com.archieapps.relay.ui.components
 
-import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.DriveFileMove
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InsertDriveFile
@@ -50,52 +49,53 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.TableChart
-import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.collectAsState
-import com.archieapps.relay.data.repository.DownloadStatus
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.archieapps.relay.ui.model.FileKind
+import com.archieapps.relay.data.repository.DownloadStatus
 import com.archieapps.relay.ui.model.FileItem
+import com.archieapps.relay.ui.model.FileKind
 import com.archieapps.relay.ui.model.SyncStatus
-import com.archieapps.relay.ui.viewmodel.GalleryGroupMode
 import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.Tone
 import com.archieapps.relay.ui.theme.withAlpha
+import com.archieapps.relay.ui.viewmodel.GalleryGroupMode
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 enum class FilesViewMode {
     Grid,
@@ -143,17 +143,12 @@ fun fileTone(kind: FileKind): Tone {
 
 @Composable
 fun FileIconBadge(kind: FileKind, modifier: Modifier = Modifier, large: Boolean = false) {
-    val style = kindStyle(kind)
-    val tone = fileTone(kind)
-    Box(
-        modifier = modifier
-            .size(if (large) 56.dp else 36.dp)
-            .clip(RoundedCornerShape(FlesTheme.radius.xl))
-            .background(tone.background),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(style.icon, null, modifier = Modifier.size(if (large) 28.dp else 16.dp), tint = tone.foreground)
-    }
+    LeadingIcon(
+        icon = kindStyle(kind).icon,
+        modifier = modifier,
+        tone = fileTone(kind),
+        size = if (large) 56.dp else FlesTheme.icon.leading
+    )
 }
 
 @Composable
@@ -230,7 +225,6 @@ fun FilesToolbar(
 fun FilesViewControls(
     mode: FilesViewMode,
     onModeChange: (FilesViewMode) -> Unit,
-    onSortClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -271,7 +265,52 @@ private fun ViewModeToggle(mode: FilesViewMode, onModeChange: (FilesViewMode) ->
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RowScope.FileItemActions(
+    file: FileItem,
+    selectionMode: Boolean,
+    onDelete: (() -> Unit)?,
+    onMove: (() -> Unit)?,
+    onToggleFavorite: (() -> Unit)?,
+    onRename: (() -> Unit)?,
+    overMedia: Boolean = false
+) {
+    val colors = FlesTheme.colors
+    var menuOpen by remember { mutableStateOf(false) }
+    if (file.isFavorite) {
+        if (overMedia) {
+            Box(
+                modifier = Modifier.size(32.dp).clip(CircleShape).background(colors.card),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Star, "Favorito", modifier = Modifier.size(FlesTheme.icon.inline), tint = colors.favorite)
+            }
+        } else {
+            Icon(Icons.Filled.Star, "Favorito", modifier = Modifier.size(FlesTheme.icon.inline), tint = colors.favorite)
+        }
+    }
+    Box(modifier = Modifier.hiddenWhileSelecting(selectionMode)) {
+        AppIconButton(
+            Icons.Filled.MoreVert,
+            "Mais ações",
+            onClick = { menuOpen = true },
+            container = if (overMedia) colors.card else Color.Transparent,
+            containerSize = if (overMedia) 32.dp else 40.dp,
+            interactive = !selectionMode
+        )
+        FileActionsMenu(
+            expanded = menuOpen && !selectionMode,
+            onDismiss = { menuOpen = false },
+            isFavorite = file.isFavorite,
+            onDelete = onDelete,
+            onMove = onMove,
+            onToggleFavorite = onToggleFavorite,
+            onRename = onRename,
+            export = LocalDownloadCenter.current?.let { center -> file.toExport { center.ensure(it) } }
+        )
+    }
+}
+
 @Composable
 fun FileGridCard(
     file: FileItem,
@@ -286,8 +325,6 @@ fun FileGridCard(
     onToggleFavorite: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null
 ) {
-    val colors = FlesTheme.colors
-    val style = kindStyle(file.kind)
     val imageModel = if (file.isImagePreviewable()) rememberMediaModel(
         source = file.previewLocalPath ?: file.localPath,
         cacheKey = file.id,
@@ -298,151 +335,47 @@ fun FileGridCard(
     } else null
     val videoModel = videoLocalPath?.let { localFileUri(it) }
     val videoDuration = if (file.kind == FileKind.Video) rememberVideoDuration(videoLocalPath) else 0L
-    var menuOpen by remember { mutableStateOf(false) }
-    Column(
-        modifier = modifier
-            .shadow(1.dp, RoundedCornerShape(FlesTheme.radius.x2l))
-            .clip(RoundedCornerShape(FlesTheme.radius.x2l))
-            .background(colors.card)
-            .border(
-                width = 1.dp,
-                color = if (selected) colors.primary else colors.border,
-                shape = RoundedCornerShape(FlesTheme.radius.x2l)
-            )
-            .selectableItem(selectionMode, selected)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    AppGridCard(
+        onClick = onClick,
+        modifier = modifier,
+        title = file.name,
+        onLongClick = onLongClick,
+        selected = selected,
+        selectionMode = selectionMode,
+        mediaBackground = file.previewColor ?: FlesTheme.colors.muted
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(4f / 3f)
-                .background(file.previewColor ?: colors.muted)
-        ) {
-            when {
-                videoModel != null -> {
-                    MediaImage(
-                        model = videoModel,
-                        contentDescription = file.name,
-                        modifier = Modifier.fillMaxSize(),
-                        isVideoFrame = true
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.withAlpha(0.55f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(26.dp), tint = Color.White)
-                    }
-                }
-                imageModel != null -> {
-                    MediaImage(
-                        model = imageModel,
-                        contentDescription = file.name,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                file.kind == FileKind.Video -> {
-                    FileIconBadge(file.kind, large = true, modifier = Modifier.align(Alignment.Center))
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.withAlpha(0.35f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(24.dp), tint = Color.White)
-                    }
-                }
-                else -> {
-                    FileIconBadge(file.kind, large = true, modifier = Modifier.align(Alignment.Center))
-                }
-            }
-            val activeDownload = LocalDownloadCenter.current?.downloads?.collectAsState()?.value
-                ?.firstOrNull { it.attachmentId == file.id && it.status == DownloadStatus.Downloading }
-            if (activeDownload != null) {
-                Box(
-                    modifier = Modifier.fillMaxSize().background(Color.Black.withAlpha(0.35f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val fraction = activeDownload.fraction
-                    if (fraction != null) {
-                        CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(36.dp), color = Color.White, strokeWidth = 3.dp)
-                    } else {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp), color = Color.White, strokeWidth = 3.dp)
-                    }
-                }
-            }
-            val durationLabel = formatVideoDuration(videoDuration)
-            if (durationLabel.isNotEmpty()) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(8.dp),
-                    shape = RoundedCornerShape(FlesTheme.radius.sm),
-                    color = Color.Black.withAlpha(0.65f)
-                ) {
-                    Text(durationLabel, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(8.dp),
-                shape = RoundedCornerShape(FlesTheme.radius.md),
-                color = colors.background.withAlpha(0.9f)
-            ) {
-                Text(style.label, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), color = colors.foreground, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-            }
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (file.isFavorite) {
-                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(colors.background.withAlpha(0.9f)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Star, null, modifier = Modifier.size(14.dp), tint = colors.favorite)
-                    }
-                }
-                Box(modifier = Modifier.hiddenWhileSelecting(selectionMode)) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(colors.background.withAlpha(0.9f))
-                            .then(if (selectionMode) Modifier else Modifier.clickable { menuOpen = true }),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.MoreVert, "Mais ações", modifier = Modifier.size(14.dp), tint = colors.foreground)
-                    }
-                    FileActionsMenu(
-                        expanded = menuOpen,
-                        onDismiss = { menuOpen = false },
-                        isFavorite = file.isFavorite,
-                        onDelete = onDelete,
-                        onMove = onMove,
-                        onToggleFavorite = onToggleFavorite,
-                        onRename = onRename,
-                        export = LocalDownloadCenter.current?.let { center -> file.toExport { center.ensure(it) } }
-                    )
-                }
-            }
-            SelectionCheck(selected, modifier = Modifier.align(Alignment.TopStart).padding(8.dp), size = 28.dp)
+        val activeDownload = LocalDownloadCenter.current?.downloads?.collectAsState()?.value
+            ?.firstOrNull { it.attachmentId == file.id && it.status == DownloadStatus.Downloading }
+        when {
+            videoModel != null -> MediaImage(
+                model = videoModel,
+                contentDescription = file.name,
+                modifier = Modifier.fillMaxSize(),
+                isVideoFrame = true
+            )
+            imageModel != null -> MediaImage(
+                model = imageModel,
+                contentDescription = file.name,
+                modifier = Modifier.fillMaxSize()
+            )
+            file.kind != FileKind.Video && activeDownload == null -> FileIconBadge(file.kind, large = true, modifier = Modifier.align(Alignment.Center))
         }
-        Text(
-            file.name,
-            modifier = Modifier.padding(10.dp),
-            color = colors.foreground,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (file.kind == FileKind.Video && activeDownload == null) PlayBadge(Modifier.align(Alignment.Center))
+        if (activeDownload != null) {
+            LoadingState(
+                modifier = Modifier.fillMaxSize().background(Color.Black.withAlpha(0.45f)),
+                progress = activeDownload.fraction,
+                color = Color.White
+            )
+        }
+        val durationLabel = formatVideoDuration(videoDuration)
+        if (durationLabel.isNotEmpty()) {
+            MediaBadge(durationLabel, modifier = Modifier.align(Alignment.BottomEnd).padding(FlesTheme.space.sm))
+        }
+        MediaBadge(kindStyle(file.kind).label, modifier = Modifier.align(Alignment.BottomStart).padding(FlesTheme.space.sm))
+        Row(modifier = Modifier.align(Alignment.TopEnd), verticalAlignment = Alignment.CenterVertically) {
+            FileItemActions(file, selectionMode, onDelete, onMove, onToggleFavorite, onRename, overMedia = true)
+        }
     }
 }
 
@@ -505,7 +438,6 @@ fun GalleryFolderCard(
     onEnsureLocalFile: (suspend (FileItem) -> File)? = null,
     onClick: () -> Unit = {}
 ) {
-    val colors = FlesTheme.colors
     val cover = group.cover
     val imageModel = if (cover.isImagePreviewable()) rememberMediaModel(
         source = cover.previewLocalPath ?: cover.localPath,
@@ -516,81 +448,53 @@ fun GalleryFolderCard(
         cover.localPath?.removePrefix("file://")?.let { File(it).takeIf { f -> f.exists() }?.absolutePath }
     } else null
     val videoModel = videoLocalPath?.let { localFileUri(it) }
-    Box(
-        modifier = modifier
-            .shadow(1.dp, RoundedCornerShape(FlesTheme.radius.x2l))
-            .clip(RoundedCornerShape(FlesTheme.radius.x2l))
-            .background(colors.card)
-            .border(1.dp, colors.border, RoundedCornerShape(FlesTheme.radius.x2l))
-            .clickable(onClick = onClick)
-            .aspectRatio(1f)
+    AppGridCard(
+        onClick = onClick,
+        modifier = modifier,
+        aspectRatio = 1f,
+        mediaBackground = cover.previewColor ?: FlesTheme.colors.muted
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(cover.previewColor ?: colors.muted)
-        ) {
-            when {
-                videoModel != null -> MediaImage(
-                    model = videoModel,
-                    contentDescription = group.folderName,
-                    modifier = Modifier.fillMaxSize(),
-                    isVideoFrame = true
-                )
-                imageModel != null -> MediaImage(
-                    model = imageModel,
-                    contentDescription = group.folderName,
-                    modifier = Modifier.fillMaxSize()
-                )
-                else -> FileIconBadge(cover.kind, large = true, modifier = Modifier.align(Alignment.Center))
-            }
+        when {
+            videoModel != null -> MediaImage(
+                model = videoModel,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                isVideoFrame = true
+            )
+            imageModel != null -> MediaImage(
+                model = imageModel,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize()
+            )
+            else -> FileIconBadge(cover.kind, large = true, modifier = Modifier.align(BiasAlignment(0f, -0.45f)))
         }
         if (cover.kind == FileKind.Video) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.withAlpha(0.55f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(16.dp), tint = Color.White)
-            }
+            PlayBadge(Modifier.align(Alignment.TopEnd).padding(FlesTheme.space.sm), size = 32.dp)
         }
-        Box(
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.withAlpha(0.7f))
-                    )
-                )
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to Color.Black.withAlpha(0.62f), 1f to Color.Black.withAlpha(0.75f)))
+                .padding(start = FlesTheme.space.md, end = FlesTheme.space.md, top = FlesTheme.space.xxl, bottom = FlesTheme.space.md)
         ) {
-            Column {
-                Text(
-                    group.folderName,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    if (group.count == 1) "1 item" else "${group.count} itens",
-                    color = Color.White.withAlpha(0.85f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
+            Text(
+                group.folderName,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                if (group.count == 1) "1 item" else "${group.count} itens",
+                color = Color.White,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1
+            )
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FileListRow(
     file: FileItem,
@@ -604,8 +508,6 @@ fun FileListRow(
     onToggleFavorite: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null
 ) {
-    val colors = FlesTheme.colors
-    var menuOpen by remember { mutableStateOf(false) }
     val videoLocalPath = if (file.kind == FileKind.Video) {
         file.localPath?.removePrefix("file://")?.let { File(it).takeIf { f -> f.exists() }?.absolutePath }
     } else null
@@ -614,80 +516,30 @@ fun FileListRow(
         source = file.previewLocalPath ?: file.localPath,
         cacheKey = file.id,
     ) else null
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .selectableItem(selectionMode, selected)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .background(selectionTint(selected))
-            .border(BorderStroke(0.5.dp, if (selected) colors.primary else colors.border))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(contentAlignment = Alignment.Center) {
+    AppListRow(
+        title = file.name,
+        modifier = modifier,
+        onClick = onClick,
+        subtitle = "${formatBytes(file.size)} · ${formatDate(file.createdAt)}",
+        onLongClick = onLongClick,
+        selected = selected,
+        selectionMode = selectionMode,
+        contentPadding = PaddingValues(start = FlesTheme.space.sm, top = FlesTheme.space.sm, bottom = FlesTheme.space.sm),
+        leading = {
+            val thumb = Modifier.size(FlesTheme.icon.leading).clip(RoundedCornerShape(FlesTheme.radius.small))
             when {
-                videoModel != null -> Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(FlesTheme.radius.md))
-                        .background(Color.Black),
-                    contentAlignment = Alignment.Center
-                ) {
-                    MediaImage(model = videoModel, contentDescription = file.name, modifier = Modifier.fillMaxSize(), isVideoFrame = true)
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.withAlpha(0.55f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(14.dp), tint = Color.White)
-                    }
+                videoModel != null -> Box(modifier = thumb.background(Color.Black), contentAlignment = Alignment.Center) {
+                    MediaImage(model = videoModel, contentDescription = null, modifier = Modifier.fillMaxSize(), isVideoFrame = true)
+                    PlayBadge(size = 24.dp)
                 }
-                imageModel != null -> Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(FlesTheme.radius.md))
-                        .background(colors.muted)
-                ) {
-                    MediaImage(model = imageModel, contentDescription = file.name, modifier = Modifier.fillMaxSize())
+                imageModel != null -> Box(modifier = thumb.background(FlesTheme.colors.muted)) {
+                    MediaImage(model = imageModel, contentDescription = null, modifier = Modifier.fillMaxSize())
                 }
                 else -> FileIconBadge(file.kind)
             }
-            SelectionCheck(selected)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(file.name, color = colors.foreground, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${formatBytes(file.size)} · ${formatDate(file.createdAt)}", color = if (selected) colors.foreground else colors.mutedForeground, fontSize = 12.sp, maxLines = 1)
-        }
-        if (file.isFavorite) {
-            Icon(Icons.Filled.Star, null, modifier = Modifier.size(14.dp), tint = colors.favorite)
-            Spacer(Modifier.width(12.dp))
-        }
-        Box(modifier = Modifier.hiddenWhileSelecting(selectionMode)) {
-            Icon(
-                Icons.Filled.MoreVert,
-                "Mais ações",
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .then(if (selectionMode) Modifier else Modifier.clickable { menuOpen = true })
-                    .padding(2.dp),
-                tint = colors.foreground
-            )
-            FileActionsMenu(
-                expanded = menuOpen,
-                onDismiss = { menuOpen = false },
-                isFavorite = file.isFavorite,
-                onDelete = onDelete,
-                onMove = onMove,
-                onToggleFavorite = onToggleFavorite,
-                onRename = onRename,
-                export = LocalDownloadCenter.current?.let { center -> file.toExport { center.ensure(it) } }
-            )
-        }
-    }
+        },
+        trailing = { FileItemActions(file, selectionMode, onDelete, onMove, onToggleFavorite, onRename) }
+    )
 }
 
 @Composable

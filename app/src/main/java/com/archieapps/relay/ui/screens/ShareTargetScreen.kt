@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -23,22 +25,24 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.archieapps.relay.share.ShareTargetUiState
 import com.archieapps.relay.ui.components.AppButton
+import com.archieapps.relay.ui.components.AppCard
 import com.archieapps.relay.ui.components.AppInput
 import com.archieapps.relay.ui.components.FileIconBadge
 import com.archieapps.relay.ui.components.FolderListItem
 import com.archieapps.relay.ui.components.IconButtonBox
+import com.archieapps.relay.ui.components.SectionLabel
 import com.archieapps.relay.ui.components.flattenChannelTree
 import com.archieapps.relay.ui.components.formatBytes
 import com.archieapps.relay.ui.model.PendingAttachment
@@ -84,7 +88,8 @@ fun ShareTargetScreen(
             }
             if (state.attachmentsPreview.isNotEmpty()) {
                 LazyRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = FlesTheme.space.screen),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(state.attachmentsPreview, key = { it.uri.toString() }) { item ->
@@ -95,7 +100,7 @@ fun ShareTargetScreen(
             AppButton(
                 "Enviar para o PC",
                 onClick = { if (!state.sending) onSendToComputer() },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = FlesTheme.space.screen).padding(top = 12.dp),
                 leadingIcon = Icons.Filled.Computer
             )
             AppInput(
@@ -103,15 +108,16 @@ fun ShareTargetScreen(
                 onQueryChange,
                 "Buscar pasta",
                 leadingIcon = Icons.Filled.Search,
-                modifier = Modifier.fillMaxWidth().padding(12.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = FlesTheme.space.screen, vertical = 12.dp)
             )
-            Text("ESCOLHA A PASTA", modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
-            LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+            SectionLabel("Escolha a pasta", modifier = Modifier.padding(horizontal = FlesTheme.space.screen, vertical = 4.dp))
+            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 24.dp)) {
                 items(flattenChannelTree(state.channels), key = { it.channel.id }) { item ->
                     FolderListItem(
                         channel = item.channel,
                         active = false,
                         depth = item.depth,
+                        horizontalPadding = FlesTheme.space.sm,
                         onClick = {
                             if (!state.sending) onSend(item.channel.id)
                         }
@@ -151,29 +157,23 @@ fun ShareTargetScreen(
 @Composable
 private fun AttachmentPreviewChip(item: PendingAttachment) {
     val colors = FlesTheme.colors
-    Surface(
-        shape = RoundedCornerShape(FlesTheme.radius.md),
-        color = colors.card,
-        border = BorderStroke(0.5.dp, colors.border)
-    ) {
+    AppCard {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 16.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(FlesTheme.radius.sm))) {
-                FileIconBadge(item.kind)
-            }
-            Spacer(Modifier.width(8.dp))
-            Column {
+            FileIconBadge(item.kind)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.widthIn(max = 200.dp)) {
                 Text(
                     item.fileName,
                     color = colors.foreground,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (item.size > 0) {
-                    Text(formatBytes(item.size), color = colors.mutedForeground, fontSize = 10.sp)
+                    Text(formatBytes(item.size), color = colors.mutedForeground, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

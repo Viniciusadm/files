@@ -57,14 +57,21 @@ fun AppIconButton(
     iconSize: Dp = FlesTheme.icon.regular,
     touchSize: Dp = FlesTheme.icon.touch,
     enabled: Boolean = true,
-    busy: Boolean = false
+    busy: Boolean = false,
+    interactive: Boolean = true
 ) {
+    val action = if (interactive) {
+        Modifier
+            .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription }
+    } else {
+        Modifier
+    }
     Box(
         modifier = modifier
             .size(touchSize)
             .clip(CircleShape)
-            .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription },
+            .then(action),
         contentAlignment = Alignment.Center
     ) {
         Box(

@@ -1,20 +1,14 @@
 package com.archieapps.relay.ui.screens
 
-import com.archieapps.relay.ui.model.hiddenFolderIds
-import com.archieapps.relay.ui.components.ScreenHeader
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -29,7 +23,6 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,11 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.archieapps.relay.ui.components.AppListRow
 import com.archieapps.relay.ui.components.ConfirmDeleteDialog
 import com.archieapps.relay.ui.components.EmptyState
 import com.archieapps.relay.ui.components.FileDetailsDialog
@@ -55,22 +45,21 @@ import com.archieapps.relay.ui.components.FolderGridCard
 import com.archieapps.relay.ui.components.IconButtonBox
 import com.archieapps.relay.ui.components.MoveMessageDialog
 import com.archieapps.relay.ui.components.RenameFileDialog
+import com.archieapps.relay.ui.components.ScreenHeader
 import com.archieapps.relay.ui.components.SelectableHeader
 import com.archieapps.relay.ui.components.SelectionAction
 import com.archieapps.relay.ui.components.SelectionBar
-import com.archieapps.relay.ui.components.SelectionCheck
 import com.archieapps.relay.ui.components.SharedSearchBar
 import com.archieapps.relay.ui.components.folderIcon
 import com.archieapps.relay.ui.components.hiddenWhileSelecting
 import com.archieapps.relay.ui.components.rememberFileSelectionBar
 import com.archieapps.relay.ui.components.rememberFolderSelectionBar
 import com.archieapps.relay.ui.components.rememberSelection
-import com.archieapps.relay.ui.components.selectableItem
-import com.archieapps.relay.ui.components.selectionTint
 import com.archieapps.relay.ui.model.Channel
 import com.archieapps.relay.ui.model.FileItem
 import com.archieapps.relay.ui.model.deleteMessage
 import com.archieapps.relay.ui.model.deleteTitle
+import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.ui.model.nestedFolderCount
 import com.archieapps.relay.ui.model.parents
 import com.archieapps.relay.ui.model.topmostFolders
@@ -156,15 +145,15 @@ fun FilesExplorerScreen(
                 onBack = onBack
             )
         }
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = FlesTheme.space.screen, vertical = 8.dp)) {
             SharedSearchBar(
                 query = state.query,
                 onQueryChange = onQueryChange,
                 placeholder = if (isRoot) "Buscar pasta" else "Buscar nesta pasta"
             )
         }
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
-            FilesViewControls(mode = mode, onModeChange = { mode = it }, onSortClick = {})
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = FlesTheme.space.screen).padding(bottom = 8.dp)) {
+            FilesViewControls(mode = mode, onModeChange = { mode = it })
         }
         if (state.loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -183,7 +172,7 @@ fun FilesExplorerScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = FlesTheme.space.screen, end = FlesTheme.space.screen, top = 4.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -216,8 +205,7 @@ fun FilesExplorerScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 24.dp)
             ) {
                 items(subfolders, key = { "f-${it.id}" }) { channel ->
                     FolderRow(
@@ -314,33 +302,19 @@ private fun FolderRow(
     selected: Boolean,
     selectionMode: Boolean
 ) {
-    val colors = FlesTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(FlesTheme.radius.lg))
-            .background(selectionTint(selected))
-            .selectableItem(selectionMode, selected)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            FolderAvatar(channel.name, channel.color, size = 40.dp, icon = folderIcon(channel.icon))
-            SelectionCheck(selected)
+    AppListRow(
+        title = channel.name,
+        onClick = onClick,
+        subtitle = "Pasta",
+        onLongClick = onLongClick,
+        selected = selected,
+        selectionMode = selectionMode,
+        contentPadding = PaddingValues(start = FlesTheme.space.sm, top = FlesTheme.space.sm, bottom = FlesTheme.space.sm),
+        leading = { FolderAvatar(channel.name, channel.color, size = FlesTheme.icon.leading, icon = folderIcon(channel.icon)) },
+        trailing = {
+            Box(modifier = Modifier.size(FlesTheme.icon.touch).hiddenWhileSelecting(selectionMode), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.ChevronRight, null, tint = FlesTheme.colors.mutedForeground, modifier = Modifier.size(FlesTheme.icon.regular))
+            }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                channel.name,
-                color = colors.foreground,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text("Pasta", color = if (selected) colors.foreground else colors.mutedForeground, fontSize = 12.sp)
-        }
-        Icon(Icons.Filled.ChevronRight, null, tint = colors.mutedForeground, modifier = Modifier.size(20.dp).hiddenWhileSelecting(selectionMode))
-    }
+    )
 }

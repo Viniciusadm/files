@@ -86,7 +86,7 @@ fun AppShell(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .then(if (navVisible) Modifier else Modifier.navigationBarsPadding())
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = FlesTheme.space.screen)
                     .padding(bottom = 12.dp)
             )
         }

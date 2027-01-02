@@ -94,7 +94,7 @@ fun MessagesScreen(
                 IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, iconSize = 24.dp, contentDescription = "Configurações")
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = FlesTheme.space.screen, vertical = 8.dp)) {
             SearchBarButton(placeholder = "Buscar pastas e mensagens", onClick = onOpenSearch)
         }
         when (state) {
@@ -273,7 +273,8 @@ internal fun LazyListScope.renderChannelNodes(
                 onClick = { if (selection.active) selection.toggle(id) else onThreadClick(id) },
                 onLongClick = { selection.toggle(id) },
                 selected = id in selection,
-                selectionMode = selection.active
+                selectionMode = selection.active,
+                horizontalPadding = FlesTheme.space.sm
             )
         }
         if (hasChildren && isExpanded) {
