@@ -118,15 +118,16 @@ fun AppDialog(
                 horizontalArrangement = Arrangement.spacedBy(FlesTheme.space.sm, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(FlesTheme.space.sm)
             ) {
-                if (dismissLabel != null) AppButton(dismissLabel, onClick = onDismiss, variant = AppButtonVariant.Ghost)
-                if (extraLabel != null) AppButton(extraLabel, onClick = onExtra, variant = AppButtonVariant.Secondary)
+                if (dismissLabel != null) AppButton(dismissLabel, onClick = onDismiss, variant = AppButtonVariant.Ghost, compact = true)
+                if (extraLabel != null) AppButton(extraLabel, onClick = onExtra, variant = AppButtonVariant.Secondary, compact = true)
                 if (confirmLabel != null) {
                     AppButton(
                         confirmLabel,
                         onClick = onConfirm,
                         variant = if (destructive) AppButtonVariant.Destructive else AppButtonVariant.Default,
                         enabled = confirmEnabled,
-                        loading = confirmLoading
+                        loading = confirmLoading,
+                        compact = true
                     )
                 }
             }

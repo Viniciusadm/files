@@ -931,7 +931,7 @@ fun FileDetailsDialog(
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        variant = AppButtonVariant.Outline,
+                        variant = AppButtonVariant.Secondary,
                         loading = saving,
                         leadingIcon = Icons.Filled.Download
                     )

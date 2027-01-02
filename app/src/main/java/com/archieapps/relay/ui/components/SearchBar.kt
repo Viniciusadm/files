@@ -1,10 +1,9 @@
 package com.archieapps.relay.ui.components
 
 import com.archieapps.relay.ui.theme.FlesTheme
-import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
@@ -56,6 +55,6 @@ fun SearchBarButton(placeholder: String, onClick: () -> Unit) {
     ) {
         Icon(Icons.Filled.Search, null, modifier = Modifier.size(20.dp), tint = colors.mutedForeground)
         Spacer(Modifier.width(10.dp))
-        Text(placeholder, color = colors.mutedForeground, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(placeholder, color = colors.mutedForeground, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

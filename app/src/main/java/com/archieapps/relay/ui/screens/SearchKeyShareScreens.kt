@@ -187,7 +187,7 @@ fun KeyScreen(
                             AppInput(state.value, onValueChange, "Cole aqui a chave copiada do outro aparelho", singleLine = false, minHeight = 96.dp)
                         }
                         AppButton("Salvar chave", onClick = onSave, modifier = Modifier.fillMaxWidth())
-                        AppButton("Gerar uma chave nova", onClick = onGenerate, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.Outline, leadingIcon = Icons.Filled.Refresh)
+                        AppButton("Gerar uma chave nova", onClick = onGenerate, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.Secondary, leadingIcon = Icons.Filled.Refresh)
                     } else {
                         state.storedKey?.let { stored ->
                             AppButton(
@@ -197,7 +197,7 @@ fun KeyScreen(
                                     copied = true
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                variant = AppButtonVariant.Outline,
+                                variant = AppButtonVariant.Secondary,
                                 leadingIcon = Icons.Filled.ContentCopy
                             )
                         }

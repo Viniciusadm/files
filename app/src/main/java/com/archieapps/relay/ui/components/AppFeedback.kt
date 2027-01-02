@@ -124,6 +124,6 @@ fun InlineNotice(
                 maxLines = maxLines
             )
         }
-        if (actionLabel != null && onAction != null) AppButton(actionLabel, onClick = onAction)
+        if (actionLabel != null && onAction != null) AppButton(actionLabel, onClick = onAction, compact = true)
     }
 }

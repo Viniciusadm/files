@@ -102,7 +102,7 @@ fun ConnectComputerScreen(
                             )
                             Text(state.fingerprint.orEmpty(), color = colors.foreground, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
                             AppButton("Concluir", onClick = onBack, modifier = Modifier.fillMaxWidth())
-                            AppButton("Conectar outro computador", onClick = onConnectAnother, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.Outline)
+                            AppButton("Conectar outro computador", onClick = onConnectAnother, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.Secondary)
                         }
                         else -> {
                             listOf(
