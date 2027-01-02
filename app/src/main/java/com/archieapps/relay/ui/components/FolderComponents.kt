@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.archieapps.relay.ui.model.Channel
 import com.archieapps.relay.ui.theme.FlesTheme
+import com.archieapps.relay.ui.theme.underWhite
 
 data class ChannelTreeItem(
     val channel: Channel,
@@ -127,11 +128,12 @@ fun FolderAvatar(
     size: Dp = 40.dp,
     icon: ImageVector? = null
 ) {
+    val fill = remember(color) { color.underWhite() }
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(color),
+            .background(fill),
         contentAlignment = Alignment.Center
     ) {
         if (icon != null) {
@@ -210,7 +212,7 @@ fun FolderListItem(
     Row(
         modifier = modifier
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(FlesTheme.radius.lg))
-            .background(if (active) colors.sidebarAccent else selectionTint(selected))
+            .background(if (active) colors.muted else selectionTint(selected))
             .selectableItem(selectionMode, selected)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .fillMaxWidth()
@@ -237,7 +239,7 @@ fun FolderListItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     channel.name,
-                    color = colors.sidebarForeground,
+                    color = colors.foreground,
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
                     fontWeight = FontWeight.Bold,

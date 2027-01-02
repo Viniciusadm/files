@@ -193,7 +193,7 @@ fun SelectionCheck(selected: Boolean, modifier: Modifier = Modifier, size: Dp = 
 @Composable
 fun selectionTint(selected: Boolean): Color {
     val primary = FlesTheme.colors.primary
-    val color by animateColorAsState(primary.withAlpha(if (selected) 0.08f else 0f), tween(SELECTION_FADE_MS), label = "selectionTint")
+    val color by animateColorAsState(primary.withAlpha(if (selected) 0.12f else 0f), tween(SELECTION_FADE_MS), label = "selectionTint")
     return color
 }
 

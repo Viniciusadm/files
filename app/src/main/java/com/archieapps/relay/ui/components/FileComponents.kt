@@ -98,6 +98,7 @@ import com.archieapps.relay.ui.model.FileItem
 import com.archieapps.relay.ui.model.SyncStatus
 import com.archieapps.relay.ui.viewmodel.GalleryGroupMode
 import com.archieapps.relay.ui.theme.FlesTheme
+import com.archieapps.relay.ui.theme.Tone
 import com.archieapps.relay.ui.theme.withAlpha
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -111,39 +112,55 @@ enum class FilesViewMode {
 
 data class FileKindStyle(
     val icon: ImageVector,
-    val label: String,
-    val bg: Color,
-    val fg: Color
+    val label: String
 )
 
 fun kindStyle(kind: FileKind): FileKindStyle {
     return when (kind) {
-        FileKind.Image -> FileKindStyle(Icons.Filled.Image, "Imagem", Color(0xFFFCE7F3), Color(0xFFDB2777))
-        FileKind.Video -> FileKindStyle(Icons.Filled.Videocam, "Vídeo", Color(0xFFEDE9FE), Color(0xFF7C3AED))
-        FileKind.Audio -> FileKindStyle(Icons.Filled.AudioFile, "Áudio", Color(0xFFD1FAE5), Color(0xFF059669))
-        FileKind.Pdf -> FileKindStyle(Icons.Filled.PictureAsPdf, "PDF", Color(0xFFFEE2E2), Color(0xFFDC2626))
-        FileKind.Archive -> FileKindStyle(Icons.Filled.Archive, "Compactado", Color(0xFFFEF3C7), Color(0xFFD97706))
-        FileKind.Spreadsheet -> FileKindStyle(Icons.Filled.TableChart, "Planilha", Color(0xFFD1FAE5), Color(0xFF059669))
-        FileKind.Presentation -> FileKindStyle(Icons.Filled.Slideshow, "Apresentação", Color(0xFFFFEDD5), Color(0xFFEA580C))
-        FileKind.Document -> FileKindStyle(Icons.Filled.Description, "Documento", Color(0xFFDBEAFE), Color(0xFF2563EB))
-        FileKind.Code -> FileKindStyle(Icons.Filled.Code, "Código", Color(0xFFE0F2FE), Color(0xFF0284C7))
-        FileKind.Text -> FileKindStyle(Icons.Filled.Description, "Texto", Color(0xFFF1F5F9), Color(0xFF475569))
-        FileKind.Link -> FileKindStyle(Icons.Filled.Link, "Link", Color(0xFFE0E7FF), Color(0xFF4F46E5))
-        FileKind.Other -> FileKindStyle(Icons.Filled.InsertDriveFile, "Arquivo", Color(0xFFF1F5F9), Color(0xFF64748B))
+        FileKind.Image -> FileKindStyle(Icons.Filled.Image, "Imagem")
+        FileKind.Video -> FileKindStyle(Icons.Filled.Videocam, "Vídeo")
+        FileKind.Audio -> FileKindStyle(Icons.Filled.AudioFile, "Áudio")
+        FileKind.Pdf -> FileKindStyle(Icons.Filled.PictureAsPdf, "PDF")
+        FileKind.Archive -> FileKindStyle(Icons.Filled.Archive, "Compactado")
+        FileKind.Spreadsheet -> FileKindStyle(Icons.Filled.TableChart, "Planilha")
+        FileKind.Presentation -> FileKindStyle(Icons.Filled.Slideshow, "Apresentação")
+        FileKind.Document -> FileKindStyle(Icons.Filled.Description, "Documento")
+        FileKind.Code -> FileKindStyle(Icons.Filled.Code, "Código")
+        FileKind.Text -> FileKindStyle(Icons.Filled.Description, "Texto")
+        FileKind.Link -> FileKindStyle(Icons.Filled.Link, "Link")
+        FileKind.Other -> FileKindStyle(Icons.Filled.InsertDriveFile, "Arquivo")
+    }
+}
+
+@Composable
+fun fileTone(kind: FileKind): Tone {
+    val tones = FlesTheme.colors.tones
+    return when (kind) {
+        FileKind.Image -> tones.pink
+        FileKind.Video -> tones.violet
+        FileKind.Audio, FileKind.Spreadsheet -> tones.green
+        FileKind.Pdf -> tones.red
+        FileKind.Archive -> tones.amber
+        FileKind.Presentation -> tones.orange
+        FileKind.Document -> tones.blue
+        FileKind.Code -> tones.sky
+        FileKind.Link -> tones.indigo
+        FileKind.Text, FileKind.Other -> tones.slate
     }
 }
 
 @Composable
 fun FileIconBadge(kind: FileKind, modifier: Modifier = Modifier, large: Boolean = false) {
     val style = kindStyle(kind)
+    val tone = fileTone(kind)
     Box(
         modifier = modifier
             .size(if (large) 56.dp else 36.dp)
             .clip(RoundedCornerShape(FlesTheme.radius.xl))
-            .background(style.bg),
+            .background(tone.background),
         contentAlignment = Alignment.Center
     ) {
-        Icon(style.icon, null, modifier = Modifier.size(if (large) 28.dp else 16.dp), tint = style.fg)
+        Icon(style.icon, null, modifier = Modifier.size(if (large) 28.dp else 16.dp), tint = tone.foreground)
     }
 }
 
@@ -186,7 +203,7 @@ fun FilesToolbar(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(if (favoritesOnly) colors.favorite.withAlpha(0.18f) else colors.card)
+                    .background(if (favoritesOnly) colors.tones.amber.background else colors.card)
                     .clickable(onClickLabel = "Só favoritos", role = Role.Switch, onClick = onFavoritesToggle),
                 contentAlignment = Alignment.Center
             ) {
@@ -194,7 +211,7 @@ fun FilesToolbar(
                     Icons.Filled.Star,
                     contentDescription = "Favoritos",
                     modifier = Modifier.size(18.dp),
-                    tint = if (favoritesOnly) colors.favorite else colors.mutedForeground
+                    tint = if (favoritesOnly) colors.tones.amber.foreground else colors.mutedForeground
                 )
             }
             listOf(FileKind.Image, FileKind.Video).forEach { kind ->

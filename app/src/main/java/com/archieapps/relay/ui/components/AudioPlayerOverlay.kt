@@ -52,6 +52,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.archieapps.relay.ui.theme.DarkFlesColors
 import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.withAlpha
 import kotlinx.coroutines.delay
@@ -211,7 +212,7 @@ fun InlineAudioPlayer(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(if (enabled) colors.primary else colors.primary.withAlpha(0.4f))
+                .background(if (enabled) colors.primaryFill else colors.primaryFill.withAlpha(0.4f))
                 .clickable(enabled = enabled && !loading) {
                     if (playback == null) {
                         pendingPlay = true
@@ -294,7 +295,7 @@ fun AudioPlayerOverlay(
     playback: AudioPlayback,
     onClose: () -> Unit
 ) {
-    val accent = FlesTheme.colors.primary
+    val accent = DarkFlesColors.primary
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             Row(
@@ -380,7 +381,7 @@ fun AudioPlayerOverlay(
                         modifier = Modifier
                             .size(76.dp)
                             .clip(CircleShape)
-                            .background(accent)
+                            .background(FlesTheme.colors.primaryFill)
                             .clickable { playback.toggle() },
                         contentAlignment = Alignment.Center
                     ) {
