@@ -2,7 +2,6 @@ package com.archieapps.relay.ui.components
 
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,7 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,16 +26,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +82,18 @@ fun buildChannelTree(channels: List<Channel>): List<ChannelTreeNode> {
         }
     }
     return roots
+}
+
+fun visibleChannelIds(nodes: List<ChannelTreeNode>, isExpanded: (String) -> Boolean): Set<String> {
+    val result = mutableSetOf<String>()
+    fun walk(level: List<ChannelTreeNode>) {
+        level.forEach { node ->
+            result += node.channel.id
+            if (isExpanded(node.channel.id)) walk(node.children)
+        }
+    }
+    walk(nodes)
+    return result
 }
 
 fun flattenChannelTree(channels: List<Channel>): List<ChannelTreeItem> {
@@ -144,7 +151,10 @@ fun FolderAvatar(
 fun FolderGridCard(
     channel: Channel,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean = false,
+    selectionMode: Boolean = false
 ) {
     val colors = FlesTheme.colors
     Column(
@@ -152,8 +162,9 @@ fun FolderGridCard(
             .shadow(1.dp, RoundedCornerShape(FlesTheme.radius.x2l))
             .clip(RoundedCornerShape(FlesTheme.radius.x2l))
             .background(colors.card)
-            .border(1.dp, colors.border, RoundedCornerShape(FlesTheme.radius.x2l))
-            .clickable(onClick = onClick)
+            .border(1.dp, if (selected) colors.primary else colors.border, RoundedCornerShape(FlesTheme.radius.x2l))
+            .selectableItem(selectionMode, selected)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Box(
             modifier = androidx.compose.ui.Modifier
@@ -163,6 +174,7 @@ fun FolderGridCard(
             contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
             FolderAvatar(channel.name, channel.color, size = 64.dp, icon = folderIcon(channel.icon))
+            SelectionCheck(selected, modifier = Modifier.align(Alignment.TopStart).padding(8.dp), size = 28.dp)
         }
         Text(
             channel.name,
@@ -188,26 +200,19 @@ fun FolderListItem(
     expanded: Boolean = false,
     childCount: Int = 0,
     onToggleExpand: (() -> Unit)? = null,
-    onCreateSubfolder: (() -> Unit)? = null,
-    onRename: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null,
-    onOpenFiles: (() -> Unit)? = null,
-    onToggleHidden: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
     subtitle: String? = null
 ) {
     val colors = FlesTheme.colors
     val chevronRotation by animateFloatAsState(targetValue = if (expanded) 90f else 0f, label = "chevron")
-    var menuOpen by remember { mutableStateOf(false) }
-    val hasContextMenu = onCreateSubfolder != null || onRename != null || onDelete != null || onOpenFiles != null || onToggleHidden != null
-    Box(modifier = modifier.fillMaxWidth()) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(FlesTheme.radius.lg))
-            .background(if (active) colors.sidebarAccent else Color.Transparent)
-            .let {
-                if (hasContextMenu) it.combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
-                else it.clickable(onClick = onClick)
-            }
+            .background(if (active) colors.sidebarAccent else selectionTint(selected))
+            .selectableItem(selectionMode, selected)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .fillMaxWidth()
             .height(64.dp)
             .padding(start = (depth * 16).dp),
@@ -223,7 +228,10 @@ fun FolderListItem(
             Spacer(Modifier.width(8.dp))
         }
         Spacer(Modifier.width(12.dp))
-        FolderAvatar(channel.name, channel.color, size = 44.dp, icon = folderIcon(channel.icon))
+        Box(contentAlignment = Alignment.Center) {
+            FolderAvatar(channel.name, channel.color, size = 44.dp, icon = folderIcon(channel.icon))
+            SelectionCheck(selected)
+        }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,7 +248,7 @@ fun FolderListItem(
             }
             Text(
                 subtitle ?: channel.lastMessage.ifBlank { "Vazia" },
-                color = colors.mutedForeground,
+                color = if (selected) colors.foreground else colors.mutedForeground,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 maxLines = 1,
@@ -252,70 +260,21 @@ fun FolderListItem(
                 modifier = Modifier
                     .clip(RoundedCornerShape(FlesTheme.radius.full))
                     .clickable(onClick = onToggleExpand)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("$childCount", color = colors.mutedForeground, fontSize = 13.sp)
+                Text("$childCount", color = if (selected) colors.foreground else colors.mutedForeground, fontSize = 13.sp)
                 Icon(
                     Icons.Filled.ChevronRight,
                     contentDescription = if (expanded) "Recolher subpastas" else "Mostrar subpastas",
-                    tint = colors.mutedForeground,
+                    tint = if (selected) colors.foreground else colors.mutedForeground,
                     modifier = Modifier.size(20.dp).rotate(chevronRotation)
                 )
             }
         } else {
             Spacer(Modifier.width(8.dp))
-        }
-    }
-        if (hasContextMenu) {
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                if (onOpenFiles != null) {
-                    DropdownMenuItem(
-                        text = { Text("Ver arquivos", color = colors.foreground) },
-                        leadingIcon = { Icon(Icons.Filled.PhotoLibrary, null, tint = colors.foreground) },
-                        onClick = {
-                            menuOpen = false
-                            onOpenFiles()
-                        }
-                    )
-                }
-                if (onCreateSubfolder != null) {
-                    DropdownMenuItem(
-                        text = { Text("Nova subpasta", color = colors.foreground) },
-                        leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null, tint = colors.foreground) },
-                        onClick = {
-                            menuOpen = false
-                            onCreateSubfolder()
-                        }
-                    )
-                }
-                if (onRename != null) {
-                    DropdownMenuItem(
-                        text = { Text("Renomear", color = colors.foreground) },
-                        leadingIcon = { Icon(Icons.Filled.Edit, null, tint = colors.foreground) },
-                        onClick = {
-                            menuOpen = false
-                            onRename()
-                        }
-                    )
-                }
-                if (onToggleHidden != null) {
-                    ToggleHiddenMenuItem(channel.isHidden) {
-                        menuOpen = false
-                        onToggleHidden()
-                    }
-                }
-                if (onDelete != null) {
-                    DropdownMenuItem(
-                        text = { Text("Excluir", color = colors.destructive) },
-                        leadingIcon = { Icon(Icons.Filled.Delete, null, tint = colors.destructive) },
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        }
-                    )
-                }
-            }
         }
     }
 }
@@ -372,20 +331,6 @@ fun RenameChannelDialog(
                 onClick = { onConfirm(name.trim()) }
             )
         },
-        dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = onClose) }
-    )
-}
-
-@Composable
-fun ConfirmDeleteChannelDialog(
-    onClose: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Excluir pasta?") },
-        text = { Text("A pasta e tudo o que está nela serão removidos. Esta ação não pode ser desfeita.") },
-        confirmButton = { AppButton("Excluir", variant = AppButtonVariant.Destructive, onClick = onConfirm) },
         dismissButton = { AppButton("Cancelar", variant = AppButtonVariant.Ghost, onClick = onClose) }
     )
 }

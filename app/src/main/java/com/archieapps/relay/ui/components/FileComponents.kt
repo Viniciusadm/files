@@ -296,10 +296,11 @@ fun FileGridCard(
             .clip(RoundedCornerShape(FlesTheme.radius.x2l))
             .background(colors.card)
             .border(
-                width = if (selected) 2.dp else 1.dp,
+                width = 1.dp,
                 color = if (selected) colors.primary else colors.border,
                 shape = RoundedCornerShape(FlesTheme.radius.x2l)
             )
+            .selectableItem(selectionMode, selected)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Box(
@@ -398,44 +399,30 @@ fun FileGridCard(
                         Icon(Icons.Filled.Star, null, modifier = Modifier.size(14.dp), tint = colors.favorite)
                     }
                 }
-                if (!selectionMode) {
-                    Box {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(colors.background.withAlpha(0.9f))
-                                .clickable { menuOpen = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.MoreVert, null, modifier = Modifier.size(14.dp), tint = colors.foreground)
-                        }
-                        FileActionsMenu(
-                            expanded = menuOpen,
-                            onDismiss = { menuOpen = false },
-                            isFavorite = file.isFavorite,
-                            onDelete = onDelete,
-                            onMove = onMove,
-                            onToggleFavorite = onToggleFavorite,
-                            onRename = onRename,
-                            export = LocalDownloadCenter.current?.let { center -> file.toExport { center.ensure(it) } }
-                        )
+                Box(modifier = Modifier.hiddenWhileSelecting(selectionMode)) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(colors.background.withAlpha(0.9f))
+                            .then(if (selectionMode) Modifier else Modifier.clickable { menuOpen = true }),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.MoreVert, "Mais ações", modifier = Modifier.size(14.dp), tint = colors.foreground)
                     }
+                    FileActionsMenu(
+                        expanded = menuOpen,
+                        onDismiss = { menuOpen = false },
+                        isFavorite = file.isFavorite,
+                        onDelete = onDelete,
+                        onMove = onMove,
+                        onToggleFavorite = onToggleFavorite,
+                        onRename = onRename,
+                        export = LocalDownloadCenter.current?.let { center -> file.toExport { center.ensure(it) } }
+                    )
                 }
             }
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(colors.primaryFill),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Filled.Check, null, modifier = Modifier.size(18.dp), tint = Color.White)
-                }
-            }
+            SelectionCheck(selected, modifier = Modifier.align(Alignment.TopStart).padding(8.dp), size = 28.dp)
         }
         Text(
             file.name,
@@ -621,82 +608,75 @@ fun FileListRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .selectableItem(selectionMode, selected)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .background(if (selected) colors.primary.withAlpha(0.08f) else Color.Transparent)
+            .background(selectionTint(selected))
             .border(BorderStroke(0.5.dp, if (selected) colors.primary else colors.border))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (selected) {
-            Box(
-                modifier = Modifier.size(20.dp).clip(CircleShape).background(colors.primaryFill),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.Check, null, modifier = Modifier.size(14.dp), tint = Color.White)
-            }
-            Spacer(Modifier.width(10.dp))
-        }
-        when {
-            videoModel != null -> Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(FlesTheme.radius.md))
-                    .background(Color.Black),
-                contentAlignment = Alignment.Center
-            ) {
-                MediaImage(model = videoModel, contentDescription = file.name, modifier = Modifier.fillMaxSize(), isVideoFrame = true)
-                Box(
+        Box(contentAlignment = Alignment.Center) {
+            when {
+                videoModel != null -> Box(
                     modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.withAlpha(0.55f)),
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(FlesTheme.radius.md))
+                        .background(Color.Black),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(14.dp), tint = Color.White)
+                    MediaImage(model = videoModel, contentDescription = file.name, modifier = Modifier.fillMaxSize(), isVideoFrame = true)
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.withAlpha(0.55f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(14.dp), tint = Color.White)
+                    }
                 }
+                imageModel != null -> Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(FlesTheme.radius.md))
+                        .background(colors.muted)
+                ) {
+                    MediaImage(model = imageModel, contentDescription = file.name, modifier = Modifier.fillMaxSize())
+                }
+                else -> FileIconBadge(file.kind)
             }
-            imageModel != null -> Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(FlesTheme.radius.md))
-                    .background(colors.muted)
-            ) {
-                MediaImage(model = imageModel, contentDescription = file.name, modifier = Modifier.fillMaxSize())
-            }
-            else -> FileIconBadge(file.kind)
+            SelectionCheck(selected)
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(file.name, color = colors.foreground, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${formatBytes(file.size)} · ${formatDate(file.createdAt)}", color = colors.mutedForeground, fontSize = 12.sp, maxLines = 1)
+            Text("${formatBytes(file.size)} · ${formatDate(file.createdAt)}", color = if (selected) colors.foreground else colors.mutedForeground, fontSize = 12.sp, maxLines = 1)
         }
         if (file.isFavorite) {
             Icon(Icons.Filled.Star, null, modifier = Modifier.size(14.dp), tint = colors.favorite)
             Spacer(Modifier.width(12.dp))
         }
-        if (!selectionMode) {
-            Box {
-                Icon(
-                    Icons.Filled.MoreVert,
-                    null,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .clickable { menuOpen = true }
-                        .padding(2.dp),
-                    tint = colors.foreground
-                )
-                FileActionsMenu(
-                    expanded = menuOpen,
-                    onDismiss = { menuOpen = false },
-                    isFavorite = file.isFavorite,
-                    onDelete = onDelete,
-                    onMove = onMove,
-                    onToggleFavorite = onToggleFavorite,
-                    onRename = onRename,
-                    export = LocalDownloadCenter.current?.let { center -> file.toExport { center.ensure(it) } }
-                )
-            }
+        Box(modifier = Modifier.hiddenWhileSelecting(selectionMode)) {
+            Icon(
+                Icons.Filled.MoreVert,
+                "Mais ações",
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .then(if (selectionMode) Modifier else Modifier.clickable { menuOpen = true })
+                    .padding(2.dp),
+                tint = colors.foreground
+            )
+            FileActionsMenu(
+                expanded = menuOpen,
+                onDismiss = { menuOpen = false },
+                isFavorite = file.isFavorite,
+                onDelete = onDelete,
+                onMove = onMove,
+                onToggleFavorite = onToggleFavorite,
+                onRename = onRename,
+                export = LocalDownloadCenter.current?.let { center -> file.toExport { center.ensure(it) } }
+            )
         }
     }
 }

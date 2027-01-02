@@ -1,13 +1,12 @@
 package com.archieapps.relay.ui.screens
 
 import com.archieapps.relay.ui.model.Channel
-import com.archieapps.relay.ui.components.ConfirmDeleteDialog
-import com.archieapps.relay.ui.components.MoveMessageDialog
+import com.archieapps.relay.ui.components.SelectableHeader
+import com.archieapps.relay.ui.components.rememberFileSelectionBar
+import com.archieapps.relay.ui.components.rememberSelection
 import com.archieapps.relay.ui.components.LocalFileActions
 import com.archieapps.relay.ui.components.ScreenHeader
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,10 +62,8 @@ import java.io.File
 fun GalleryScreen(
     state: FilesUiState,
     allChannels: List<Channel>,
-    onToggleSelection: (String) -> Unit,
-    onClearSelection: () -> Unit,
-    onBulkDelete: () -> Unit,
-    onBulkMove: (String) -> Unit,
+    onBulkDelete: (List<String>) -> Unit,
+    onBulkMove: (List<String>, String) -> Unit,
     onOpenSettings: () -> Unit,
     onQueryChange: (String) -> Unit,
     onModeChange: (FilesViewMode) -> Unit,
@@ -80,12 +77,7 @@ fun GalleryScreen(
 ) {
     val colors = FlesTheme.colors
     var selectedFile by remember { mutableStateOf<FileItem?>(null) }
-    var bulkMoveOpen by remember { mutableStateOf(false) }
-    var bulkDeleteConfirm by remember { mutableStateOf(false) }
     val fileActions = LocalFileActions.current
-    val selectionMode = state.selectionMode
-    val selectedIds = state.selectedIds
-    BackHandler(enabled = selectionMode) { onClearSelection() }
 
     val folderGroups = remember(state.files) {
         state.files
@@ -112,23 +104,26 @@ fun GalleryScreen(
         else media.filter { it.folderId == selectedFolderId }
     }
 
-    BackHandler(enabled = selectedFolderId != null) { onSelectGalleryFolder(null) }
+    val showingFolders = selectedFolderId == null && state.galleryGroupMode == GalleryGroupMode.Folders
+    val filesShown = !showingFolders && !state.loading && state.error == null
+    val selection = rememberSelection(
+        remember(drillInFiles, filesShown) { if (filesShown) drillInFiles.map { it.id }.toSet() else emptySet() }
+    )
+    val selectionMode = selection.active
+    val moveChannels = remember(allChannels) { allChannels.filter { !it.isSecure } }
+    val selectionBar = rememberFileSelectionBar(selection, moveChannels, onDelete = onBulkDelete, onMove = onBulkMove)
+
+    BackHandler(enabled = selectedFolderId != null && !selectionMode) { onSelectGalleryFolder(null) }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        if (selectionMode) {
-            SelectionActionBar(
-                count = selectedIds.size,
-                onClose = onClearSelection,
-                onDelete = { bulkDeleteConfirm = true },
-                onMove = { bulkMoveOpen = true }
+        SelectableHeader(bar = selectionBar, onClose = selection.clear) {
+            GalleryHeader(
+                title = selectedFolderName ?: "Galeria",
+                showBack = selectedFolderId != null,
+                onBack = { onSelectGalleryFolder(null) },
+                onOpenSettings = onOpenSettings
             )
-        } else {
-        GalleryHeader(
-            title = selectedFolderName ?: "Galeria",
-            showBack = selectedFolderId != null,
-            onBack = { onSelectGalleryFolder(null) },
-            onOpenSettings = onOpenSettings
-        )
+        }
         FilesToolbar(
             query = state.query,
             onQueryChange = onQueryChange,
@@ -142,9 +137,6 @@ fun GalleryScreen(
             onGroupModeChange = onGroupModeChange,
             showGroupToggle = selectedFolderId == null,
         )
-        }
-
-        val showingFolders = selectedFolderId == null && state.galleryGroupMode == GalleryGroupMode.Folders
 
         if (state.loading) {
             androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -186,9 +178,9 @@ fun GalleryScreen(
                     FileGridCard(
                         file = file,
                         onEnsureLocalFile = onEnsureLocalFile,
-                        onClick = { if (selectionMode) onToggleSelection(file.id) else selectedFile = file },
-                        onLongClick = { onToggleSelection(file.id) },
-                        selected = selectedIds.contains(file.id),
+                        onClick = { if (selectionMode) selection.toggle(file.id) else selectedFile = file },
+                        onLongClick = { selection.toggle(file.id) },
+                        selected = file.id in selection,
                         selectionMode = selectionMode,
                         onDelete = fileActions?.let { { it.onDelete(file) } },
                         onMove = fileActions?.let { { it.onMove(file) } },
@@ -205,9 +197,9 @@ fun GalleryScreen(
                 items(drillInFiles, key = { it.id }) { file ->
                     FileListRow(
                         file = file,
-                        onClick = { if (selectionMode) onToggleSelection(file.id) else selectedFile = file },
-                        onLongClick = { onToggleSelection(file.id) },
-                        selected = selectedIds.contains(file.id),
+                        onClick = { if (selectionMode) selection.toggle(file.id) else selectedFile = file },
+                        onLongClick = { selection.toggle(file.id) },
+                        selected = file.id in selection,
                         selectionMode = selectionMode,
                         onDelete = fileActions?.let { { it.onDelete(file) } },
                         onMove = fileActions?.let { { it.onMove(file) } },
@@ -218,27 +210,6 @@ fun GalleryScreen(
             }
         }
     }
-    if (bulkMoveOpen) {
-        val moveChannels = remember(allChannels) { allChannels.filter { !it.isSecure } }
-        MoveMessageDialog(
-            channels = moveChannels,
-            onClose = { bulkMoveOpen = false },
-            onMove = { folderId ->
-                bulkMoveOpen = false
-                onBulkMove(folderId)
-            }
-        )
-    }
-
-    if (bulkDeleteConfirm) {
-        ConfirmDeleteDialog(
-            title = "Excluir arquivos?",
-            message = (if (selectedIds.size == 1) "1 arquivo será excluído." else "${selectedIds.size} arquivos serão excluídos.") + " Esta ação não pode ser desfeita.",
-            onClose = { bulkDeleteConfirm = false },
-            onConfirm = onBulkDelete
-        )
-    }
-
     selectedFile?.let { file ->
         if (file.kind == FileKind.Image || file.kind == FileKind.Video) {
             val mediaList = remember(drillInFiles) {

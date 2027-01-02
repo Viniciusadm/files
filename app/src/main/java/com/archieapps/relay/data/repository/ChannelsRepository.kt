@@ -1,5 +1,6 @@
 package com.archieapps.relay.data.repository
 
+import com.archieapps.relay.ui.model.folderTree
 import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.data.local.db.ChannelDao
 import com.archieapps.relay.data.local.db.ChannelEntity
@@ -18,7 +19,10 @@ import com.archieapps.relay.ui.model.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import retrofit2.HttpException
 import java.util.UUID
+
+private const val HTTP_NOT_FOUND = 404
 
 class ChannelsRepository(
     private val apiService: ApiService,
@@ -118,7 +122,7 @@ class ChannelsRepository(
     }
 
     suspend fun setHidden(id: String, hidden: Boolean) {
-        val row = channelDao.byLocalId(id) ?: return
+        val row = channelDao.byLocalId(id)?.takeIf { it.deletedAt == null } ?: return
         require(!row.isSecure) { "Pastas seguras já ficam escondidas pelo PIN." }
         if (row.isHidden == hidden) return
         channelDao.update(row.copy(isHidden = hidden, syncStatus = if (row.remoteId == null) row.syncStatus else LocalSyncStatus.PendingUpdate, lastError = null))
@@ -138,7 +142,7 @@ class ChannelsRepository(
     }
 
     suspend fun pushUpdate(localId: String) {
-        val local = channelDao.byLocalId(localId) ?: return
+        val local = channelDao.byLocalId(localId)?.takeIf { it.deletedAt == null } ?: return
         val remoteId = local.remoteId ?: throw IllegalStateException("Pasta ainda sem remoteId")
         val remoteName = if (local.isSecure) local.name else cryptoRepository.encryptString(local.name)
         val remote = apiService.updateFolder(remoteId, UpdateFolderRequest(name = remoteName, isHidden = local.isHidden)).requireBody()
@@ -154,8 +158,13 @@ class ChannelsRepository(
     }
 
     suspend fun deleteChannel(id: String) {
-        val row = channelDao.byLocalId(id) ?: return
+        val row = channelDao.byLocalId(id)?.takeIf { it.deletedAt == null } ?: return
         val now = nowMs()
+        val active = channelDao.active(true)
+        val tree = folderTree(listOf(id), active.associate { it.localId to it.parentLocalId })
+        active.filter { it.localId in tree && it.localId != id }.forEach {
+            channelDao.update(it.copy(updatedAt = now, deletedAt = now))
+        }
         channelDao.update(row.copy(syncStatus = LocalSyncStatus.PendingDelete, updatedAt = now, deletedAt = now, lastError = null))
         queueRepository.enqueue(opType = "delete", entity = "channel", entityLocalId = id)
         scheduler.scheduleNow()
@@ -178,7 +187,8 @@ class ChannelsRepository(
     suspend fun pushCreate(localId: String) {
         val local = channelDao.byLocalId(localId) ?: return
         val parentRemoteId = local.parentLocalId?.let { parentLocalId ->
-            channelDao.byLocalId(parentLocalId)?.remoteId ?: throw IllegalStateException("Pasta pai ainda sem remoteId")
+            val parent = channelDao.byLocalId(parentLocalId) ?: return
+            parent.remoteId ?: throw IllegalStateException("Pasta pai ainda sem remoteId")
         }
         val remote = apiService.createFolder(
             CreateFolderRequest(
@@ -205,7 +215,13 @@ class ChannelsRepository(
     suspend fun pushDelete(localId: String) {
         val local = channelDao.byLocalId(localId) ?: return
         val remoteId = local.remoteId
-        if (remoteId != null) apiService.deleteFolder(remoteId).requireSuccess()
+        if (remoteId != null) {
+            try {
+                apiService.deleteFolder(remoteId).requireSuccess()
+            } catch (error: HttpException) {
+                if (error.code() != HTTP_NOT_FOUND) throw error
+            }
+        }
         channelDao.delete(localId)
     }
 

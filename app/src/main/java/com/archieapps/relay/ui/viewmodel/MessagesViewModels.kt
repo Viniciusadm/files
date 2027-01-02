@@ -68,21 +68,34 @@ class MessagesViewModel(private val channelsRepository: ChannelsRepository) : Vi
         }
     }
 
-    fun setHidden(id: String, hidden: Boolean) {
+    fun setHidden(ids: List<String>, hidden: Boolean) {
         viewModelScope.launch {
-            runCatching { channelsRepository.setHidden(id, hidden) }
-                .onSuccess { _notice.value = if (hidden) "Pasta oculta. Ela fica em Ocultas, no fim de Pastas." else "A pasta voltou para Pastas e Galeria." }
-                .onFailure { _notice.value = it.userMessage() }
+            val failure = runEach(ids) { channelsRepository.setHidden(it, hidden) }
+            _notice.value = when {
+                failure != null && ids.size == 1 -> failure.userMessage()
+                failure != null -> "Nem todas as pastas foram alteradas. ${failure.userMessage()}"
+                hidden && ids.size == 1 -> "Pasta oculta. Ela fica em Ocultas, no fim de Pastas."
+                hidden -> "Pastas ocultas. Elas ficam em Ocultas, no fim de Pastas."
+                ids.size == 1 -> "A pasta voltou para Pastas e Galeria."
+                else -> "As pastas voltaram para Pastas e Galeria."
+            }
         }
     }
 
-    fun deleteChannel(id: String, onDone: () -> Unit = {}) {
+    fun deleteChannels(ids: List<String>) {
         viewModelScope.launch {
-            runCatching { channelsRepository.deleteChannel(id) }
-                .onSuccess { onDone() }
-                .onFailure { _notice.value = it.userMessage() }
+            val failure = runEach(ids) { channelsRepository.deleteChannel(it) }
+            _notice.value = when {
+                failure != null && ids.size == 1 -> failure.userMessage()
+                failure != null -> "Nem todas as pastas foram excluídas. ${failure.userMessage()}"
+                ids.size == 1 -> "Pasta excluída."
+                else -> "Pastas excluídas."
+            }
         }
     }
+
+    private suspend fun runEach(ids: List<String>, block: suspend (String) -> Unit): Throwable? =
+        ids.mapNotNull { id -> runCatching { block(id) }.exceptionOrNull() }.firstOrNull()
 }
 
 class ThreadViewModel(

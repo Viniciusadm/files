@@ -2,10 +2,8 @@ package com.archieapps.relay.ui.screens
 
 import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.ui.components.ScreenHeader
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +22,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Settings
@@ -54,15 +49,31 @@ import com.archieapps.relay.ui.components.FileGridCard
 import com.archieapps.relay.ui.components.FileListRow
 import com.archieapps.relay.ui.components.FilesViewControls
 import com.archieapps.relay.ui.components.FilesViewMode
+import com.archieapps.relay.ui.components.FolderActions
 import com.archieapps.relay.ui.components.FolderAvatar
 import com.archieapps.relay.ui.components.FolderGridCard
 import com.archieapps.relay.ui.components.IconButtonBox
 import com.archieapps.relay.ui.components.MoveMessageDialog
 import com.archieapps.relay.ui.components.RenameFileDialog
+import com.archieapps.relay.ui.components.SelectableHeader
+import com.archieapps.relay.ui.components.SelectionAction
+import com.archieapps.relay.ui.components.SelectionBar
+import com.archieapps.relay.ui.components.SelectionCheck
 import com.archieapps.relay.ui.components.SharedSearchBar
 import com.archieapps.relay.ui.components.folderIcon
+import com.archieapps.relay.ui.components.hiddenWhileSelecting
+import com.archieapps.relay.ui.components.rememberFileSelectionBar
+import com.archieapps.relay.ui.components.rememberFolderSelectionBar
+import com.archieapps.relay.ui.components.rememberSelection
+import com.archieapps.relay.ui.components.selectableItem
+import com.archieapps.relay.ui.components.selectionTint
 import com.archieapps.relay.ui.model.Channel
 import com.archieapps.relay.ui.model.FileItem
+import com.archieapps.relay.ui.model.deleteMessage
+import com.archieapps.relay.ui.model.deleteTitle
+import com.archieapps.relay.ui.model.nestedFolderCount
+import com.archieapps.relay.ui.model.parents
+import com.archieapps.relay.ui.model.topmostFolders
 import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.viewmodel.FilesUiState
 import java.io.File
@@ -77,10 +88,9 @@ fun FilesExplorerScreen(
     onQueryChange: (String) -> Unit,
     onEnsureLocalFile: suspend (FileItem) -> File,
     onOpenFile: suspend (FileItem, File) -> Unit,
-    onToggleSelection: (String) -> Unit = {},
-    onClearSelection: () -> Unit = {},
-    onBulkDelete: () -> Unit = {},
-    onBulkMove: (String) -> Unit = {},
+    folderActions: FolderActions,
+    onBulkDelete: (List<String>) -> Unit = {},
+    onBulkMove: (List<String>, String) -> Unit = { _, _ -> },
     onDeleteFile: (String) -> Unit = {},
     onMoveFile: (String, String) -> Unit = { _, _ -> },
     onToggleFavorite: (String) -> Unit = {},
@@ -90,13 +100,9 @@ fun FilesExplorerScreen(
     val colors = FlesTheme.colors
     var selectedFile by remember { mutableStateOf<FileItem?>(null) }
     var mode by remember { mutableStateOf(FilesViewMode.List) }
-    var bulkMoveOpen by remember { mutableStateOf(false) }
-    var bulkDeleteConfirm by remember { mutableStateOf(false) }
     var fileMoveTarget by remember { mutableStateOf<FileItem?>(null) }
     var fileDeleteTarget by remember { mutableStateOf<FileItem?>(null) }
     var fileRenameTarget by remember { mutableStateOf<FileItem?>(null) }
-    val selectionMode = state.selectionMode
-    val selectedIds = state.selectedIds
 
     val currentFolderId = state.folder?.id
     val isRoot = currentFolderId == null
@@ -111,31 +117,54 @@ fun FilesExplorerScreen(
             .sortedBy { it.name.lowercase() }
     }
     val files = if (isRoot) emptyList() else state.files
+    val moveChannels = remember(allChannels, currentFolderId) {
+        allChannels.filter { !it.isSecure && it.id != currentFolderId }
+    }
+
+    val listShown = !state.loading && state.error == null
+    val folderSelection = rememberSelection(
+        remember(subfolders, listShown) { if (listShown) subfolders.map { it.id }.toSet() else emptySet() }
+    )
+    val fileSelection = rememberSelection(
+        remember(files, listShown) { if (listShown) files.map { it.id }.toSet() else emptySet() }
+    )
+    val selectionMode = folderSelection.active || fileSelection.active
+    val folderBar = rememberFolderSelectionBar(folderSelection, allChannels, folderActions, offerOpenFiles = false)
+    val fileBar = rememberFileSelectionBar(fileSelection, moveChannels, onDelete = onBulkDelete, onMove = onBulkMove)
+    val mixed = folderSelection.active && fileSelection.active
+    var mixedDeleteOpen by remember(mixed) { mutableStateOf(false) }
+    val selectionBar = if (mixed) {
+        SelectionBar(
+            title = "${folderSelection.ids.size + fileSelection.ids.size} selecionados",
+            actions = listOf(SelectionAction(Icons.Filled.Delete, "Excluir", destructive = true) { mixedDeleteOpen = true })
+        )
+    } else {
+        folderBar ?: fileBar
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        if (selectionMode) {
-            SelectionActionBar(
-                count = selectedIds.size,
-                onClose = onClearSelection,
-                onDelete = { bulkDeleteConfirm = true },
-                onMove = { bulkMoveOpen = true }
-            )
-        } else {
+        SelectableHeader(
+            bar = selectionBar,
+            onClose = {
+                folderSelection.clear()
+                fileSelection.clear()
+            }
+        ) {
             ExplorerHeader(
                 folder = state.folder,
                 onOpenSettings = onOpenSettings,
                 onBack = onBack
             )
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                SharedSearchBar(
-                    query = state.query,
-                    onQueryChange = onQueryChange,
-                    placeholder = if (isRoot) "Buscar pasta" else "Buscar nesta pasta"
-                )
-            }
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
-                FilesViewControls(mode = mode, onModeChange = { mode = it }, onSortClick = {})
-            }
+        }
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            SharedSearchBar(
+                query = state.query,
+                onQueryChange = onQueryChange,
+                placeholder = if (isRoot) "Buscar pasta" else "Buscar nesta pasta"
+            )
+        }
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
+            FilesViewControls(mode = mode, onModeChange = { mode = it }, onSortClick = {})
         }
         if (state.loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -159,18 +188,23 @@ fun FilesExplorerScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 gridItems(subfolders, key = { "f-${it.id}" }, span = { GridItemSpan(1) }) { channel ->
-                    FolderGridCard(channel = channel, onClick = { onOpenFolder(channel.id) })
+                    FolderGridCard(
+                        channel = channel,
+                        onClick = { if (selectionMode) folderSelection.toggle(channel.id) else onOpenFolder(channel.id) },
+                        onLongClick = { folderSelection.toggle(channel.id) },
+                        selected = channel.id in folderSelection,
+                        selectionMode = selectionMode
+                    )
                 }
                 gridItems(files, key = { "file-${it.id}" }, span = { GridItemSpan(1) }) { file ->
-                    val isSelected = selectedIds.contains(file.id)
                     FileGridCard(
                         file = file,
                         onEnsureLocalFile = onEnsureLocalFile,
                         onClick = {
-                            if (selectionMode) onToggleSelection(file.id) else selectedFile = file
+                            if (selectionMode) fileSelection.toggle(file.id) else selectedFile = file
                         },
-                        onLongClick = { onToggleSelection(file.id) },
-                        selected = isSelected,
+                        onLongClick = { fileSelection.toggle(file.id) },
+                        selected = file.id in fileSelection,
                         selectionMode = selectionMode,
                         onDelete = { fileDeleteTarget = file },
                         onMove = { fileMoveTarget = file },
@@ -186,17 +220,22 @@ fun FilesExplorerScreen(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 items(subfolders, key = { "f-${it.id}" }) { channel ->
-                    FolderRow(channel = channel, onClick = { onOpenFolder(channel.id) })
+                    FolderRow(
+                        channel = channel,
+                        onClick = { if (selectionMode) folderSelection.toggle(channel.id) else onOpenFolder(channel.id) },
+                        onLongClick = { folderSelection.toggle(channel.id) },
+                        selected = channel.id in folderSelection,
+                        selectionMode = selectionMode
+                    )
                 }
                 items(files, key = { "file-${it.id}" }) { file ->
-                    val isSelected = selectedIds.contains(file.id)
                     FileListRow(
                         file = file,
                         onClick = {
-                            if (selectionMode) onToggleSelection(file.id) else selectedFile = file
+                            if (selectionMode) fileSelection.toggle(file.id) else selectedFile = file
                         },
-                        onLongClick = { onToggleSelection(file.id) },
-                        selected = isSelected,
+                        onLongClick = { fileSelection.toggle(file.id) },
+                        selected = file.id in fileSelection,
                         selectionMode = selectionMode,
                         onDelete = { fileDeleteTarget = file },
                         onMove = { fileMoveTarget = file },
@@ -216,27 +255,18 @@ fun FilesExplorerScreen(
         )
     }
 
-    val moveChannels = remember(allChannels, state.folder?.id) {
-        allChannels.filter { !it.isSecure && it.id != state.folder?.id }
-    }
-
-    if (bulkMoveOpen) {
-        MoveMessageDialog(
-            channels = moveChannels,
-            onClose = { bulkMoveOpen = false },
-            onMove = { folderId ->
-                bulkMoveOpen = false
-                onBulkMove(folderId)
-            }
-        )
-    }
-
-    if (bulkDeleteConfirm) {
+    if (mixedDeleteOpen) {
+        val folderCount = folderSelection.ids.size
+        val fileCount = fileSelection.ids.size
         ConfirmDeleteDialog(
-            title = "Excluir arquivos?",
-            message = (if (selectedIds.size == 1) "1 arquivo será excluído." else "${selectedIds.size} arquivos serão excluídos.") + " Esta ação não pode ser desfeita.",
-            onClose = { bulkDeleteConfirm = false },
-            onConfirm = onBulkDelete
+            title = deleteTitle(folders = folderCount, files = fileCount),
+            message = deleteMessage(folderCount, nestedFolderCount(folderSelection.ids, allChannels), fileCount),
+            onClose = { mixedDeleteOpen = false },
+            onConfirm = {
+                onBulkDelete(fileSelection.ids.toList())
+                folderActions.onDelete(topmostFolders(folderSelection.ids, allChannels.parents()))
+                fileSelection.clear()
+            }
         )
     }
 
@@ -270,37 +300,6 @@ fun FilesExplorerScreen(
 }
 
 @Composable
-internal fun SelectionActionBar(
-    count: Int,
-    onClose: () -> Unit,
-    onDelete: () -> Unit,
-    onMove: () -> Unit
-) {
-    val colors = FlesTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.background)
-            .border(BorderStroke(0.5.dp, colors.border))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButtonBox(Icons.Filled.Close, onClick = onClose, iconSize = 22.dp, contentDescription = "Cancelar seleção")
-        Spacer(Modifier.width(8.dp))
-        Text(
-            if (count == 1) "1 selecionado" else "$count selecionados",
-            modifier = Modifier.weight(1f),
-            color = colors.foreground,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-        IconButtonBox(Icons.Filled.DriveFileMove, onClick = onMove, iconSize = 22.dp, contentDescription = "Mover")
-        Spacer(Modifier.width(4.dp))
-        IconButtonBox(Icons.Filled.Delete, onClick = onDelete, iconSize = 22.dp, contentDescription = "Excluir")
-    }
-}
-
-@Composable
 private fun ExplorerHeader(folder: Channel?, onOpenSettings: () -> Unit, onBack: (() -> Unit)?) {
     ScreenHeader(folder?.name ?: "Arquivos", onBack = onBack) {
         IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, iconSize = 24.dp, contentDescription = "Configurações")
@@ -308,17 +307,28 @@ private fun ExplorerHeader(folder: Channel?, onOpenSettings: () -> Unit, onBack:
 }
 
 @Composable
-private fun FolderRow(channel: Channel, onClick: () -> Unit) {
+private fun FolderRow(
+    channel: Channel,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    selected: Boolean,
+    selectionMode: Boolean
+) {
     val colors = FlesTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(FlesTheme.radius.lg))
-            .clickable(onClick = onClick)
+            .background(selectionTint(selected))
+            .selectableItem(selectionMode, selected)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FolderAvatar(channel.name, channel.color, size = 40.dp, icon = folderIcon(channel.icon))
+        Box(contentAlignment = Alignment.Center) {
+            FolderAvatar(channel.name, channel.color, size = 40.dp, icon = folderIcon(channel.icon))
+            SelectionCheck(selected)
+        }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -329,8 +339,8 @@ private fun FolderRow(channel: Channel, onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text("Pasta", color = colors.mutedForeground, fontSize = 12.sp)
+            Text("Pasta", color = if (selected) colors.foreground else colors.mutedForeground, fontSize = 12.sp)
         }
-        Icon(Icons.Filled.ChevronRight, null, tint = colors.mutedForeground, modifier = Modifier.size(20.dp))
+        Icon(Icons.Filled.ChevronRight, null, tint = colors.mutedForeground, modifier = Modifier.size(20.dp).hiddenWhileSelecting(selectionMode))
     }
 }

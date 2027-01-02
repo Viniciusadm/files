@@ -92,38 +92,21 @@ class FilesViewModel(
         _action.value = null
     }
 
-    fun toggleSelection(attachmentId: String) {
-        _state.update { current ->
-            val next = current.selectedIds.toMutableSet().apply {
-                if (!add(attachmentId)) remove(attachmentId)
-            }
-            current.copy(selectedIds = next)
-        }
-    }
-
-    fun clearSelection() {
-        _state.update { it.copy(selectedIds = emptySet()) }
-    }
-
-    fun bulkDelete() {
-        val ids = _state.value.selectedIds.toList()
+    fun bulkDelete(ids: List<String>) {
         if (ids.isEmpty()) return
         viewModelScope.launch {
             runCatching { messagesRepository.bulkDeleteAttachments(ids) }
                 .onSuccess { _action.value = FileActionState(if (ids.size == 1) "1 arquivo excluído." else "${ids.size} arquivos excluídos.") }
                 .onFailure { _action.value = FileActionState(it.userMessage(), isError = true) }
-            clearSelection()
         }
     }
 
-    fun bulkMove(targetFolderId: String) {
-        val ids = _state.value.selectedIds.toList()
+    fun bulkMove(ids: List<String>, targetFolderId: String) {
         if (ids.isEmpty()) return
         viewModelScope.launch {
             runCatching { messagesRepository.bulkMoveAttachments(ids, targetFolderId) }
                 .onSuccess { _action.value = FileActionState(if (ids.size == 1) "1 arquivo movido." else "${ids.size} arquivos movidos.") }
                 .onFailure { _action.value = FileActionState(it.userMessage(), isError = true) }
-            clearSelection()
         }
     }
 
@@ -181,11 +164,9 @@ data class FilesUiState(
     val loading: Boolean = false,
     val error: String? = null,
     val galleryGroupMode: GalleryGroupMode = GalleryGroupMode.Folders,
-    val selectedGalleryFolderId: String? = null,
-    val selectedIds: Set<String> = emptySet()
+    val selectedGalleryFolderId: String? = null
 ) {
     val isEmpty: Boolean = !loading && error == null && files.isEmpty()
-    val selectionMode: Boolean = selectedIds.isNotEmpty()
 }
 
 data class FileActionState(

@@ -1,7 +1,6 @@
 package com.archieapps.relay.ui.screens
 
 import com.archieapps.relay.ui.components.HiddenFoldersRow
-import com.archieapps.relay.ui.model.canToggleHidden
 import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.ui.components.ScreenHeader
 import androidx.compose.material.icons.filled.FolderOpen
@@ -42,16 +41,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.archieapps.relay.ui.components.ChatHeader
 import com.archieapps.relay.ui.components.Composer
-import com.archieapps.relay.ui.components.ConfirmDeleteChannelDialog
 import com.archieapps.relay.ui.components.CreateChannelDialog
 import com.archieapps.relay.ui.components.EmptyState
+import com.archieapps.relay.ui.components.FolderActions
 import com.archieapps.relay.ui.components.FolderListItem
 import com.archieapps.relay.ui.components.IconButtonBox
 import com.archieapps.relay.ui.components.MessageList
 import com.archieapps.relay.ui.components.RenameChannelDialog
 import com.archieapps.relay.ui.components.SearchBarButton
+import com.archieapps.relay.ui.components.SelectableHeader
+import com.archieapps.relay.ui.components.Selection
 import com.archieapps.relay.ui.components.ChannelTreeNode
 import com.archieapps.relay.ui.components.buildChannelTree
+import com.archieapps.relay.ui.components.rememberFolderSelectionBar
+import com.archieapps.relay.ui.components.rememberSelection
+import com.archieapps.relay.ui.components.visibleChannelIds
 import com.archieapps.relay.ui.model.Channel
 import com.archieapps.relay.ui.model.Attachment
 import com.archieapps.relay.ui.model.PendingAttachment
@@ -69,24 +73,26 @@ fun MessagesScreen(
     onOpenSettings: () -> Unit,
     onThreadClick: (String) -> Unit,
     onOpenSearch: () -> Unit,
-    onRenameChannel: (String, String) -> Unit = { _, _ -> },
-    onDeleteChannel: (String) -> Unit = {},
-    onCreateSubfolder: (String, String, String, String, Boolean) -> Unit = { _, _, _, _, _ -> },
+    folderActions: FolderActions,
     secureEnabled: Boolean = false,
     onCreateChannel: (String, String, String, Boolean) -> Unit = { _, _, _, _ -> },
-    onToggleHidden: (Channel) -> Unit = {},
     onOpenHidden: () -> Unit = {},
     onRetry: () -> Unit = {}
 ) {
     val colors = FlesTheme.colors
     var createOpen by remember { mutableStateOf(false) }
-    var renameTarget by remember { mutableStateOf<Channel?>(null) }
-    var deleteTarget by remember { mutableStateOf<Channel?>(null) }
-    var subfolderTarget by remember { mutableStateOf<Channel?>(null) }
+    val channels = (state as? UiState.Success)?.data.orEmpty()
+    val hiddenIds = remember(channels) { hiddenFolderIds(channels) }
+    val visibleNodes = remember(channels, hiddenIds) { buildChannelTree(channels.filter { it.id !in hiddenIds }) }
+    val hiddenCount = remember(channels, hiddenIds) { buildChannelTree(channels.filter { it.id in hiddenIds }).size }
+    val selection = rememberSelection(visibleChannelIds(visibleNodes) { expandedMap[it] == true })
+    val selectionBar = rememberFolderSelectionBar(selection, channels, folderActions)
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        ScreenHeader("Pastas") {
-            IconButtonBox(Icons.Filled.CreateNewFolder, onClick = { createOpen = true }, iconSize = 24.dp, contentDescription = "Nova pasta")
-            IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, iconSize = 24.dp, contentDescription = "Configurações")
+        SelectableHeader(bar = selectionBar, onClose = selection.clear) {
+            ScreenHeader("Pastas") {
+                IconButtonBox(Icons.Filled.CreateNewFolder, onClick = { createOpen = true }, iconSize = 24.dp, contentDescription = "Nova pasta")
+                IconButtonBox(Icons.Filled.Settings, onClick = onOpenSettings, iconSize = 24.dp, contentDescription = "Configurações")
+            }
         }
         Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             SearchBarButton(placeholder = "Buscar pastas e mensagens", onClick = onOpenSearch)
@@ -98,9 +104,6 @@ fun MessagesScreen(
             UiState.Empty -> EmptyState(title = "Nenhuma pasta ainda", description = "Crie uma pasta para guardar notas, listas e arquivos.", icon = Icons.Filled.FolderOpen, modifier = Modifier.fillMaxSize(), actionLabel = "Nova pasta", onAction = { createOpen = true })
             is UiState.Error -> EmptyState(title = "Erro ao carregar", description = state.message, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
             is UiState.Success -> {
-                val hiddenIds = remember(state.data) { hiddenFolderIds(state.data) }
-                val visibleNodes = remember(state.data, hiddenIds) { buildChannelTree(state.data.filter { it.id !in hiddenIds }) }
-                val hiddenCount = remember(state.data, hiddenIds) { buildChannelTree(state.data.filter { it.id in hiddenIds }).size }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 24.dp)
@@ -110,11 +113,7 @@ fun MessagesScreen(
                         depth = 0,
                         expandedMap = expandedMap,
                         onThreadClick = onThreadClick,
-                        onCreateSubfolderRequest = { subfolderTarget = it },
-                        onRenameRequest = { renameTarget = it },
-                        onDeleteRequest = { deleteTarget = it },
-                        canToggleHidden = { canToggleHidden(it, hiddenIds) },
-                        onToggleHiddenRequest = onToggleHidden
+                        selection = selection
                     )
                     if (hiddenCount > 0) {
                         item(key = "hidden-folders") { HiddenFoldersRow(count = hiddenCount, onClick = onOpenHidden) }
@@ -130,39 +129,6 @@ fun MessagesScreen(
             onCreate = { name, icon, color, isSecure ->
                 onCreateChannel(name, icon, color, isSecure)
                 createOpen = false
-            }
-        )
-    }
-    renameTarget?.let { target ->
-        RenameChannelDialog(
-            currentName = target.name,
-            onClose = { renameTarget = null },
-            onConfirm = { newName ->
-                onRenameChannel(target.id, newName)
-                renameTarget = null
-            }
-        )
-    }
-    deleteTarget?.let { target ->
-        ConfirmDeleteChannelDialog(
-            onClose = { deleteTarget = null },
-            onConfirm = {
-                onDeleteChannel(target.id)
-                deleteTarget = null
-            }
-        )
-    }
-    subfolderTarget?.let { target ->
-        CreateChannelDialog(
-            secureEnabled = false,
-            title = "Nova subpasta",
-            confirmLabel = "Criar subpasta",
-            secureOptionVisible = false,
-            initialSecure = target.isSecure,
-            onClose = { subfolderTarget = null },
-            onCreate = { name, icon, color, isSecure ->
-                onCreateSubfolder(target.id, name, icon, color, isSecure)
-                subfolderTarget = null
             }
         )
     }
@@ -287,12 +253,7 @@ internal fun LazyListScope.renderChannelNodes(
     depth: Int,
     expandedMap: SnapshotStateMap<String, Boolean>,
     onThreadClick: (String) -> Unit,
-    onCreateSubfolderRequest: ((Channel) -> Unit)? = null,
-    onRenameRequest: ((Channel) -> Unit)? = null,
-    onDeleteRequest: ((Channel) -> Unit)? = null,
-    canToggleHidden: (Channel) -> Boolean = { false },
-    onToggleHiddenRequest: (Channel) -> Unit = {},
-    onOpenFilesRequest: ((Channel) -> Unit)? = null
+    selection: Selection
 ) {
     nodes.forEach { node ->
         val id = node.channel.id
@@ -309,16 +270,14 @@ internal fun LazyListScope.renderChannelNodes(
                 onToggleExpand = if (hasChildren) ({
                     expandedMap[id] = !(expandedMap[id] ?: false)
                 }) else null,
-                onClick = { onThreadClick(id) },
-                onCreateSubfolder = onCreateSubfolderRequest?.let { { it(node.channel) } },
-                onRename = onRenameRequest?.let { { it(node.channel) } },
-                onDelete = onDeleteRequest?.let { { it(node.channel) } },
-                onOpenFiles = onOpenFilesRequest?.let { { it(node.channel) } },
-                onToggleHidden = if (canToggleHidden(node.channel)) ({ onToggleHiddenRequest(node.channel) }) else null
+                onClick = { if (selection.active) selection.toggle(id) else onThreadClick(id) },
+                onLongClick = { selection.toggle(id) },
+                selected = id in selection,
+                selectionMode = selection.active
             )
         }
         if (hasChildren && isExpanded) {
-            renderChannelNodes(node.children, depth + 1, expandedMap, onThreadClick, onCreateSubfolderRequest, onRenameRequest, onDeleteRequest, canToggleHidden, onToggleHiddenRequest, onOpenFilesRequest)
+            renderChannelNodes(node.children, depth + 1, expandedMap, onThreadClick, selection)
         }
     }
 }

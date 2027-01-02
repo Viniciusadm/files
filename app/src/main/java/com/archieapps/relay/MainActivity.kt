@@ -1,6 +1,7 @@
 package com.archieapps.relay
 
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.archieapps.relay.ui.components.FolderActions
 import com.archieapps.relay.ui.screens.HiddenFoldersScreen
 import com.archieapps.relay.ui.model.canToggleHidden
 import com.archieapps.relay.ui.model.hiddenFolderIds
@@ -288,12 +289,20 @@ private fun AuthenticatedNavHost(
     }
     val allChannels = remember(channels, secureChannels) { channels + secureChannels }
     val hiddenIds = remember(allChannels) { hiddenFolderIds(allChannels) }
-    val toggleHidden: (com.archieapps.relay.ui.model.Channel) -> Unit = { messagesViewModel.setHidden(it.id, !it.isHidden) }
+    val toggleHidden: (com.archieapps.relay.ui.model.Channel) -> Unit = { messagesViewModel.setHidden(listOf(it.id), !it.isHidden) }
     val messagesExpandedMap = remember { mutableStateMapOf<String, Boolean>() }
     val createChannel: (String, String, String, Boolean) -> Unit = { name, icon, color, isSecure -> messagesViewModel.createChannel(name, icon, color, isSecure) }
     val createSubfolder: (String, String, String, Boolean, String) -> Unit = { name, icon, color, isSecure, parentLocalId ->
         messagesViewModel.createChannel(name, icon, color, isSecure, parentLocalId)
     }
+
+    val folderActions = FolderActions(
+        onRename = { id, name -> messagesViewModel.renameChannel(id, name) },
+        onDelete = messagesViewModel::deleteChannels,
+        onSetHidden = messagesViewModel::setHidden,
+        onCreateSubfolder = { parentId, name, icon, color, isSecure -> createSubfolder(name, icon, color, isSecure, parentId) },
+        onOpenFiles = { navController.navigate(AppRoutes.folderFiles(it)) }
+    )
 
     val openSettings: () -> Unit = { navController.navigate(AppRoutes.Settings) }
     val navigateMessages: () -> Unit = {
@@ -331,12 +340,9 @@ private fun AuthenticatedNavHost(
                     onOpenSettings = openSettings,
                     onThreadClick = { navController.navigate(AppRoutes.thread(it)) },
                     onOpenSearch = { navController.navigate(AppRoutes.Search) { launchSingleTop = true } },
-                    onRenameChannel = { id, name -> messagesViewModel.renameChannel(id, name) },
-                    onDeleteChannel = { id -> messagesViewModel.deleteChannel(id) },
-                    onCreateSubfolder = { parentId, name, icon, color, isSecure -> createSubfolder(name, icon, color, isSecure, parentId) },
+                    folderActions = folderActions,
                     secureEnabled = secureState.unlocked,
                     onCreateChannel = createChannel,
-                    onToggleHidden = toggleHidden,
                     onOpenHidden = { navController.navigate(AppRoutes.HiddenFolders) },
                     onRetry = messagesViewModel::load
                 )
@@ -348,8 +354,7 @@ private fun AuthenticatedNavHost(
                     channels = allChannels,
                     onBack = { navController.popBackStack() },
                     onThreadClick = { navController.navigate(AppRoutes.thread(it)) },
-                    onOpenFiles = { navController.navigate(AppRoutes.folderFiles(it)) },
-                    onShowAgain = toggleHidden
+                    folderActions = folderActions
                 )
             }
         }
@@ -428,8 +433,6 @@ private fun AuthenticatedNavHost(
                 GalleryScreen(
                     state = state,
                     allChannels = allChannels,
-                    onToggleSelection = filesViewModel::toggleSelection,
-                    onClearSelection = filesViewModel::clearSelection,
                     onBulkDelete = filesViewModel::bulkDelete,
                     onBulkMove = filesViewModel::bulkMove,
                     onOpenSettings = openSettings,
@@ -464,8 +467,7 @@ private fun AuthenticatedNavHost(
                     onQueryChange = filesViewModel::onQueryChange,
                     onEnsureLocalFile = filesViewModel::ensureLocalFile,
                     onOpenFile = { file, localFile -> openFile(context, localFile, file.name, file.mimeType).getOrThrow() },
-                    onToggleSelection = filesViewModel::toggleSelection,
-                    onClearSelection = filesViewModel::clearSelection,
+                    folderActions = folderActions,
                     onBulkDelete = filesViewModel::bulkDelete,
                     onBulkMove = filesViewModel::bulkMove,
                     onDeleteFile = filesViewModel::deleteFile,
@@ -498,8 +500,7 @@ private fun AuthenticatedNavHost(
                     onQueryChange = filesViewModel::onQueryChange,
                     onEnsureLocalFile = filesViewModel::ensureLocalFile,
                     onOpenFile = { file, localFile -> openFile(context, localFile, file.name, file.mimeType).getOrThrow() },
-                    onToggleSelection = filesViewModel::toggleSelection,
-                    onClearSelection = filesViewModel::clearSelection,
+                    folderActions = folderActions,
                     onBulkDelete = filesViewModel::bulkDelete,
                     onBulkMove = filesViewModel::bulkMove,
                     onDeleteFile = filesViewModel::deleteFile,
