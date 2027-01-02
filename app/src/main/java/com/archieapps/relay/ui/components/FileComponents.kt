@@ -1,27 +1,20 @@
 package com.archieapps.relay.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,7 +41,6 @@ import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.material.icons.filled.Star
@@ -77,8 +69,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -170,8 +160,8 @@ fun FilesToolbar(
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.background)
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(start = FlesTheme.space.screen, end = FlesTheme.space.screen, top = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SharedSearchBar(
             query = query,
@@ -179,43 +169,35 @@ fun FilesToolbar(
             placeholder = "Buscar fotos e vídeos"
         )
         if (showGroupToggle) {
-            GalleryModeToggle(mode = galleryGroupMode, onChange = onGroupModeChange, modifier = Modifier.fillMaxWidth())
+            AppSegmented(
+                options = listOf(
+                    SegmentOption(GalleryGroupMode.Folders, "Por pasta"),
+                    SegmentOption(GalleryGroupMode.All, "Tudo")
+                ),
+                selected = galleryGroupMode,
+                onSelect = onGroupModeChange,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(if (favoritesOnly) colors.tones.amber.background else colors.card)
-                    .clickable(onClickLabel = "Só favoritos", role = Role.Switch, onClick = onFavoritesToggle),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    Icons.Filled.Star,
-                    contentDescription = "Favoritos",
-                    modifier = Modifier.size(18.dp),
-                    tint = if (favoritesOnly) colors.tones.amber.foreground else colors.mutedForeground
-                )
-            }
-            listOf(FileKind.Image, FileKind.Video).forEach { kind ->
-                val label = when (kind) {
-                    FileKind.Image -> "Imagens"
-                    FileKind.Video -> "Vídeos"
-                    else -> kindStyle(kind).label + "s"
+                AppChip("Só favoritos", onClick = onFavoritesToggle, selected = favoritesOnly, icon = Icons.Filled.Star, iconOnly = true)
+                listOf(FileKind.Image to "Imagens", FileKind.Video to "Vídeos").forEach { (kind, label) ->
+                    AppChip(
+                        label,
+                        onClick = { onKindChange(if (activeKind == kind) null else kind) },
+                        selected = activeKind == kind
+                    )
                 }
-                Badge(
-                    label,
-                    active = activeKind == kind,
-                    modifier = Modifier.clip(CircleShape).clickable {
-                        onKindChange(if (activeKind == kind) null else kind)
-                    }
-                )
             }
-            Spacer(Modifier.weight(1f))
             ViewModeToggle(mode = mode, onModeChange = onModeChange)
         }
     }
@@ -238,31 +220,15 @@ fun FilesViewControls(
 
 @Composable
 private fun ViewModeToggle(mode: FilesViewMode, onModeChange: (FilesViewMode) -> Unit) {
-    val colors = FlesTheme.colors
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(colors.card)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        listOf(
-            Triple(FilesViewMode.Grid, Icons.Filled.GridView, "Ver em grade"),
-            Triple(FilesViewMode.List, Icons.Filled.ViewList, "Ver em lista")
-        ).forEach { (option, icon, label) ->
-            val on = mode == option
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(if (on) colors.foreground else Color.Transparent)
-                    .clickable(onClickLabel = label, role = Role.RadioButton) { onModeChange(option) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, label, modifier = Modifier.size(18.dp), tint = if (on) colors.background else colors.mutedForeground)
-            }
-        }
-    }
+    AppSegmented(
+        options = listOf(
+            SegmentOption(FilesViewMode.Grid, "Ver em grade", Icons.Filled.GridView),
+            SegmentOption(FilesViewMode.List, "Ver em lista", Icons.Filled.ViewList)
+        ),
+        selected = mode,
+        onSelect = onModeChange,
+        iconOnly = true
+    )
 }
 
 @Composable
@@ -385,51 +351,6 @@ data class GalleryFolderGroup(
     val count: Int,
     val cover: FileItem
 )
-
-@Composable
-fun GalleryModeToggle(
-    mode: GalleryGroupMode,
-    onChange: (GalleryGroupMode) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = FlesTheme.colors
-    val options = listOf(GalleryGroupMode.Folders to "Por pasta", GalleryGroupMode.All to "Tudo")
-    val selected = options.indexOfFirst { it.first == mode }.coerceAtLeast(0)
-    BoxWithConstraints(
-        modifier = modifier
-            .height(44.dp)
-            .clip(CircleShape)
-            .background(colors.card)
-            .padding(4.dp)
-    ) {
-        val cell = maxWidth / options.size
-        val x by animateDpAsState(cell * selected, spring(dampingRatio = 0.8f, stiffness = 450f), label = "galleryMode")
-        Box(
-            Modifier
-                .offset(x = x)
-                .width(cell)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(colors.foreground)
-        )
-        Row(Modifier.fillMaxSize()) {
-            options.forEachIndexed { index, (option, label) ->
-                val on = index == selected
-                val fg by animateColorAsState(if (on) colors.background else colors.mutedForeground, label = "galleryModeText")
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .clickable(role = Role.RadioButton) { onChange(option) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun GalleryFolderCard(
@@ -808,7 +729,7 @@ private fun FilePreviewPanel(
     ) {
         when {
             loading -> CircularProgressIndicator(color = colors.primary)
-            error != null -> Text(error, color = colors.destructive, fontSize = 13.sp, lineHeight = 18.sp)
+            error != null -> InlineNotice(error, filled = false)
             file.kind == FileKind.Video -> {
                 val videoModel = localFileUri(localFile?.absolutePath)
                 val durationLabel = formatVideoDuration(rememberVideoDuration(localFile?.absolutePath))
@@ -827,23 +748,9 @@ private fun FilePreviewPanel(
                         contentScale = ContentScale.Fit,
                         isVideoFrame = true
                     )
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.withAlpha(0.55f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(36.dp), tint = Color.White)
-                    }
+                    PlayBadge(size = 64.dp)
                     if (durationLabel.isNotEmpty()) {
-                        Surface(
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
-                            shape = RoundedCornerShape(FlesTheme.radius.sm),
-                            color = Color.Black.withAlpha(0.65f)
-                        ) {
-                            Text(durationLabel, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                        }
+                        MediaBadge(durationLabel, modifier = Modifier.align(Alignment.BottomEnd).padding(FlesTheme.space.sm))
                     }
                 }
             }

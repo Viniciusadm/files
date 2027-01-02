@@ -1,14 +1,10 @@
 package com.archieapps.relay.ui.screens
 
-import com.archieapps.relay.ui.components.ScreenHeader
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,50 +12,49 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Computer
-import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.foundation.text.selection.SelectionContainer
-import com.archieapps.relay.data.repository.VoiceWebhook
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.archieapps.relay.data.repository.VoiceWebhook
 import com.archieapps.relay.security.BiometricAvailability
+import com.archieapps.relay.ui.components.AppCard
 import com.archieapps.relay.ui.components.AppDialog
+import com.archieapps.relay.ui.components.AppListRow
 import com.archieapps.relay.ui.components.CreateChannelDialog
 import com.archieapps.relay.ui.components.InlineNotice
-import com.archieapps.relay.ui.components.IconButtonBox
+import com.archieapps.relay.ui.components.LeadingIcon
+import com.archieapps.relay.ui.components.ScreenHeader
+import com.archieapps.relay.ui.components.SectionLabel
 import com.archieapps.relay.ui.theme.FlesTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -90,8 +85,8 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(start = FlesTheme.space.screen, end = FlesTheme.space.screen, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             ProfileCard(userName, userEmail)
             SettingsGroup("Geral") {
@@ -211,23 +206,18 @@ private fun AppLockDialog(
 @Composable
 private fun ProfileCard(name: String?, email: String?) {
     val colors = FlesTheme.colors
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(FlesTheme.radius.xl),
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.border)
-    ) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier.size(48.dp).clip(CircleShape).background(colors.primaryFill),
                 contentAlignment = Alignment.Center
             ) {
-                Text((name ?: email)?.trim()?.firstOrNull()?.uppercase() ?: "?", color = colors.primaryForeground, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text((name ?: email)?.trim()?.firstOrNull()?.uppercase() ?: "?", color = colors.primaryForeground, style = MaterialTheme.typography.titleLarge)
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(name?.takeIf { it.isNotBlank() } ?: "Sua conta", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                if (email != null) Text(email, color = colors.mutedForeground, fontSize = 13.sp)
+                Text(name?.takeIf { it.isNotBlank() } ?: "Sua conta", color = colors.foreground, style = MaterialTheme.typography.titleMedium)
+                if (email != null) Text(email, color = colors.mutedForeground, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -235,18 +225,10 @@ private fun ProfileCard(name: String?, email: String?) {
 
 @Composable
 private fun SettingsGroup(title: String?, content: @Composable () -> Unit) {
-    val colors = FlesTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (title != null) {
-            Text(title.uppercase(), modifier = Modifier.padding(horizontal = 4.dp), color = colors.mutedForeground, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(FlesTheme.radius.xl),
-            color = colors.card,
-            border = BorderStroke(1.dp, colors.border)
-        ) {
-            Column(modifier = Modifier.padding(vertical = 4.dp)) { content() }
+        if (title != null) SectionLabel(title)
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            Column { content() }
         }
     }
 }
@@ -261,25 +243,22 @@ private fun SettingsItem(
     destructive: Boolean = false
 ) {
     val colors = FlesTheme.colors
-    val accent = if (destructive) colors.destructive else colors.primary
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(FlesTheme.radius.lg)).background(accent.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp))
+    AppListRow(
+        title = title,
+        onClick = onClick,
+        subtitle = subtitle,
+        destructive = destructive,
+        titleLines = 2,
+        subtitleLines = 3,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        leading = { LeadingIcon(icon, tone = if (destructive) colors.tones.red else colors.tones.blue) },
+        trailing = if (destructive) null else {
+            {
+                if (value != null) Text(value, color = colors.mutedForeground, style = MaterialTheme.typography.bodySmall)
+                Icon(Icons.Filled.ChevronRight, null, tint = colors.mutedForeground, modifier = Modifier.size(FlesTheme.icon.regular))
+            }
         }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = if (destructive) colors.destructive else colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = colors.mutedForeground, fontSize = 13.sp)
-        }
-        if (value != null) Text(value, color = colors.mutedForeground, fontSize = 13.sp)
-        if (!destructive) Icon(Icons.Filled.ChevronRight, null, tint = colors.mutedForeground, modifier = Modifier.size(20.dp))
-    }
+    )
 }
 
 @Composable

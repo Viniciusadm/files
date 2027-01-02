@@ -20,9 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Computer
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,10 +37,11 @@ import androidx.compose.ui.unit.sp
 import com.archieapps.relay.ui.components.AppButton
 import com.archieapps.relay.ui.components.AppButtonVariant
 import com.archieapps.relay.ui.components.AppCard
+import com.archieapps.relay.ui.components.AppInput
+import com.archieapps.relay.ui.components.LeadingIcon
 import com.archieapps.relay.ui.components.PairingCodeTransformation
 import com.archieapps.relay.ui.components.ScreenHeader
 import com.archieapps.relay.ui.theme.FlesTheme
-import com.archieapps.relay.ui.theme.withAlpha
 import com.archieapps.relay.ui.viewmodel.ConnectComputerUiState
 
 @Composable
@@ -62,40 +60,33 @@ fun ConnectComputerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(start = FlesTheme.space.screen, end = FlesTheme.space.screen, top = 8.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             AppCard(modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)) {
                 Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(40.dp).clip(CircleShape).background(colors.primary.withAlpha(0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(if (state.connected) Icons.Filled.CheckCircle else Icons.Filled.Computer, null, tint = colors.primary)
-                        }
+                        LeadingIcon(if (state.connected) Icons.Filled.CheckCircle else Icons.Filled.Computer, tone = if (state.connected) colors.tones.green else colors.tones.blue)
                         Spacer(Modifier.width(12.dp))
                         Text(
                             if (state.connected) "Computador conectado" else "Leve sua chave para o computador",
                             color = colors.cardForeground,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
                         )
                     }
                     when {
                         !state.hasKey -> {
-                            Text("Configure a chave de criptografia neste celular antes de conectar um computador.", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp)
+                            Text("Configure a chave de criptografia neste celular antes de conectar um computador.", color = colors.mutedForeground, style = MaterialTheme.typography.bodyMedium)
                             AppButton("Configurar chave", onClick = onConfigureKey, modifier = Modifier.fillMaxWidth())
                         }
                         state.connected -> {
                             Text(
                                 "${state.connectedDevice ?: "O computador"} já pode ver e enviar arquivos. Confira se a impressão digital mostrada lá é a mesma:",
                                 color = colors.mutedForeground,
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp
+                                style = MaterialTheme.typography.bodyMedium
                             )
-                            Text(state.fingerprint.orEmpty(), color = colors.foreground, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
+                            Text(state.fingerprint.orEmpty(), color = colors.foreground, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace))
                             AppButton("Concluir", onClick = onBack, modifier = Modifier.fillMaxWidth())
                             AppButton("Conectar outro computador", onClick = onConnectAnother, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.Secondary)
                         }
@@ -106,31 +97,25 @@ fun ConnectComputerScreen(
                                 "A chave vai criptografada direto para o computador."
                             ).forEachIndexed { index, step ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(colors.primary.withAlpha(0.15f)), contentAlignment = Alignment.Center) {
-                                        Text("${index + 1}", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                                    Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(colors.tones.blue.background), contentAlignment = Alignment.Center) {
+                                        Text("${index + 1}", color = colors.tones.blue.foreground, style = MaterialTheme.typography.labelMedium)
                                     }
-                                    Text(step, modifier = Modifier.weight(1f), color = colors.foreground, fontSize = 14.sp, lineHeight = 22.sp)
+                                    Text(step, modifier = Modifier.weight(1f), color = colors.foreground, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
-                            OutlinedTextField(
-                                value = state.code,
-                                onValueChange = onCodeChange,
-                                singleLine = true,
+                            AppInput(
+                                state.code,
+                                onCodeChange,
+                                "XXXXX-XXXXX",
+                                modifier = Modifier.fillMaxWidth(),
+                                minHeight = 56.dp,
                                 visualTransformation = PairingCodeTransformation,
-                                placeholder = { Text("XXXXX-XXXXX", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = FontFamily.Monospace) },
-                                textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 22.sp, letterSpacing = 3.sp, textAlign = TextAlign.Center, color = colors.foreground),
+                                label = "Código do computador",
+                                error = state.error,
+                                textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 22.sp, letterSpacing = 3.sp, textAlign = TextAlign.Center),
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { onConnect() }),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = colors.primary,
-                                    unfocusedBorderColor = colors.border,
-                                    cursorColor = colors.primary
-                                ),
-                                modifier = Modifier.fillMaxWidth()
+                                keyboardActions = KeyboardActions(onDone = { onConnect() })
                             )
-                            if (state.error != null) {
-                                Text(state.error, color = colors.destructive, fontSize = 13.sp, lineHeight = 18.sp)
-                            }
                             AppButton(
                                 "Conectar",
                                 onClick = onConnect,
