@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material3.Icon
@@ -41,8 +40,8 @@ import androidx.compose.ui.unit.sp
 import com.archieapps.relay.ui.components.AppButton
 import com.archieapps.relay.ui.components.AppButtonVariant
 import com.archieapps.relay.ui.components.AppCard
-import com.archieapps.relay.ui.components.IconButtonBox
 import com.archieapps.relay.ui.components.PairingCodeTransformation
+import com.archieapps.relay.ui.components.ScreenHeader
 import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.withAlpha
 import com.archieapps.relay.ui.viewmodel.ConnectComputerUiState
@@ -58,11 +57,7 @@ fun ConnectComputerScreen(
 ) {
     val colors = FlesTheme.colors
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
-            Spacer(Modifier.width(4.dp))
-            Text("Conectar computador", color = colors.foreground, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-        }
+        ScreenHeader("Conectar computador", onBack = onBack)
         Column(
             modifier = Modifier
                 .fillMaxSize()

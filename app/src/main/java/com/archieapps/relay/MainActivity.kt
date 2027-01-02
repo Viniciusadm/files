@@ -1,10 +1,5 @@
 package com.archieapps.relay
 
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.archieapps.relay.ui.components.FolderActions
-import com.archieapps.relay.ui.screens.HiddenFoldersScreen
-import com.archieapps.relay.ui.model.canToggleHidden
-import com.archieapps.relay.ui.model.hiddenFolderIds
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,37 +7,37 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -50,20 +45,23 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.archieapps.relay.di.AppContainer
 import com.archieapps.relay.security.BiometricAuthenticator
-import androidx.compose.runtime.CompositionLocalProvider
 import com.archieapps.relay.ui.components.AppShell
 import com.archieapps.relay.ui.components.FileActionsHost
+import com.archieapps.relay.ui.components.FolderActions
+import com.archieapps.relay.ui.components.LoadingState
 import com.archieapps.relay.ui.components.LocalDownloadCenter
 import com.archieapps.relay.ui.components.MainSection
+import com.archieapps.relay.ui.components.openFile
+import com.archieapps.relay.ui.model.User
+import com.archieapps.relay.ui.model.canToggleHidden
+import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.ui.navigation.AppRoutes
 import com.archieapps.relay.ui.screens.AppLockScreen
+import com.archieapps.relay.ui.screens.ConnectComputerScreen
 import com.archieapps.relay.ui.screens.FilesExplorerScreen
 import com.archieapps.relay.ui.screens.GalleryScreen
+import com.archieapps.relay.ui.screens.HiddenFoldersScreen
 import com.archieapps.relay.ui.screens.KeyScreen
-import com.archieapps.relay.ui.viewmodel.ConnectComputerViewModel
-import com.archieapps.relay.ui.screens.ConnectComputerScreen
-import com.archieapps.relay.ui.model.User
-import androidx.compose.runtime.produceState
 import com.archieapps.relay.ui.screens.LoginScreen
 import com.archieapps.relay.ui.screens.MessagesScreen
 import com.archieapps.relay.ui.screens.SearchScreen
@@ -72,8 +70,8 @@ import com.archieapps.relay.ui.screens.SettingsScreen
 import com.archieapps.relay.ui.screens.ThreadScreen
 import com.archieapps.relay.ui.state.UiState
 import com.archieapps.relay.ui.theme.FlesTheme
-import com.archieapps.relay.ui.components.openFile
 import com.archieapps.relay.ui.viewmodel.AppLockViewModel
+import com.archieapps.relay.ui.viewmodel.ConnectComputerViewModel
 import com.archieapps.relay.ui.viewmodel.FilesViewModel
 import com.archieapps.relay.ui.viewmodel.KeyViewModel
 import com.archieapps.relay.ui.viewmodel.LoginViewModel
@@ -83,6 +81,8 @@ import com.archieapps.relay.ui.viewmodel.SecureFoldersViewModel
 import com.archieapps.relay.ui.viewmodel.SessionState
 import com.archieapps.relay.ui.viewmodel.SessionViewModel
 import com.archieapps.relay.ui.viewmodel.ThreadViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val FOREGROUND_SYNC_INTERVAL_MS = 30_000L
 
@@ -201,14 +201,7 @@ fun FlesAppRoot(
 
 @Composable
 private fun LoadingScreen() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(FlesTheme.colors.background),
-        contentAlignment = Alignment.Center
-    ) {
-        CircularProgressIndicator(color = FlesTheme.colors.primary)
-    }
+    LoadingState(modifier = Modifier.fillMaxSize().background(FlesTheme.colors.background))
 }
 
 @Composable
@@ -243,13 +236,15 @@ private fun AuthNavHost(
         composable(AppRoutes.Key) {
             val keyViewModel = remember { KeyViewModel(appContainer.cryptoRepository) }
             val state by keyViewModel.state.collectAsState()
-            KeyScreen(
-                state = state,
-                onBack = { navController.popBackStack() },
-                onValueChange = keyViewModel::onValueChange,
-                onSave = { keyViewModel.save { activity.recreate() } },
-                onGenerate = keyViewModel::generate
-            )
+            Box(modifier = Modifier.fillMaxSize().background(FlesTheme.colors.background).safeDrawingPadding()) {
+                KeyScreen(
+                    state = state,
+                    onBack = { navController.popBackStack() },
+                    onValueChange = keyViewModel::onValueChange,
+                    onSave = { keyViewModel.save { activity.recreate() } },
+                    onGenerate = keyViewModel::generate
+                )
+            }
         }
     }
 }
@@ -553,7 +548,8 @@ private fun AuthenticatedNavHost(
                         savedQuery = it
                         searchViewModel.onQueryChange(it)
                     },
-                    onThreadClick = { navController.navigate(AppRoutes.thread(it)) }
+                    onThreadClick = { navController.navigate(AppRoutes.thread(it)) },
+                    onRetry = searchViewModel::retry
                 )
             }
         }

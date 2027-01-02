@@ -1,8 +1,6 @@
 package com.archieapps.relay.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,17 +29,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.archieapps.relay.share.ShareTargetUiState
 import com.archieapps.relay.ui.components.AppButton
 import com.archieapps.relay.ui.components.AppCard
 import com.archieapps.relay.ui.components.AppInput
 import com.archieapps.relay.ui.components.FileIconBadge
 import com.archieapps.relay.ui.components.FolderListItem
-import com.archieapps.relay.ui.components.IconButtonBox
+import com.archieapps.relay.ui.components.InlineNotice
+import com.archieapps.relay.ui.components.ScreenHeader
 import com.archieapps.relay.ui.components.SectionLabel
 import com.archieapps.relay.ui.components.flattenChannelTree
 import com.archieapps.relay.ui.components.formatBytes
@@ -64,27 +61,15 @@ fun ShareTargetScreen(
             .safeDrawingPadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(BorderStroke(0.5.dp, colors.border))
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButtonBox(Icons.Filled.Close, onClick = onClose, size = 40.dp, tint = colors.foreground, contentDescription = "Fechar")
-                Spacer(Modifier.width(4.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Enviar para o Relay", color = colors.foreground, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(state.summary, color = colors.mutedForeground, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+            ScreenHeader(
+                "Enviar para o Relay",
+                onBack = onClose,
+                subtitle = state.summary,
+                backIcon = Icons.Filled.Close,
+                backLabel = "Fechar"
+            )
             if (state.error != null) {
-                Text(
-                    state.error,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    color = colors.destructive,
-                    fontSize = 12.sp
-                )
+                InlineNotice(state.error, modifier = Modifier.fillMaxWidth().padding(horizontal = FlesTheme.space.screen, vertical = 4.dp))
             }
             if (state.attachmentsPreview.isNotEmpty()) {
                 LazyRow(
@@ -131,7 +116,7 @@ fun ShareTargetScreen(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(16.dp),
-                shape = RoundedCornerShape(FlesTheme.radius.lg),
+                shape = RoundedCornerShape(FlesTheme.radius.medium),
                 color = if (state.error != null) colors.destructiveFill else colors.primaryFill
             ) {
                 Row(
@@ -147,7 +132,7 @@ fun ShareTargetScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(state.toast, color = colors.primaryForeground, fontWeight = FontWeight.ExtraBold)
+                    Text(state.toast, color = colors.primaryForeground, style = MaterialTheme.typography.titleSmall)
                 }
             }
         }

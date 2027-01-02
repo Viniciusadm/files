@@ -1,69 +1,59 @@
 package com.archieapps.relay.ui.screens
 
-import com.archieapps.relay.ui.components.HiddenFoldersRow
-import com.archieapps.relay.ui.model.hiddenFolderIds
-import com.archieapps.relay.ui.components.ScreenHeader
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.snapshots.SnapshotStateMap
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.archieapps.relay.data.repository.AttachmentIo
+import com.archieapps.relay.ui.components.ChannelTreeNode
 import com.archieapps.relay.ui.components.ChatHeader
 import com.archieapps.relay.ui.components.Composer
 import com.archieapps.relay.ui.components.CreateChannelDialog
 import com.archieapps.relay.ui.components.EmptyState
 import com.archieapps.relay.ui.components.FolderActions
 import com.archieapps.relay.ui.components.FolderListItem
+import com.archieapps.relay.ui.components.HiddenFoldersRow
 import com.archieapps.relay.ui.components.IconButtonBox
+import com.archieapps.relay.ui.components.LoadingState
 import com.archieapps.relay.ui.components.MessageList
 import com.archieapps.relay.ui.components.RenameChannelDialog
+import com.archieapps.relay.ui.components.ScreenHeader
 import com.archieapps.relay.ui.components.SearchBarButton
 import com.archieapps.relay.ui.components.SelectableHeader
 import com.archieapps.relay.ui.components.Selection
-import com.archieapps.relay.ui.components.ChannelTreeNode
 import com.archieapps.relay.ui.components.buildChannelTree
 import com.archieapps.relay.ui.components.rememberFolderSelectionBar
 import com.archieapps.relay.ui.components.rememberSelection
 import com.archieapps.relay.ui.components.visibleChannelIds
-import com.archieapps.relay.ui.model.Channel
 import com.archieapps.relay.ui.model.Attachment
+import com.archieapps.relay.ui.model.Channel
 import com.archieapps.relay.ui.model.PendingAttachment
+import com.archieapps.relay.ui.model.hiddenFolderIds
 import com.archieapps.relay.ui.state.UiState
 import com.archieapps.relay.ui.theme.FlesTheme
-import com.archieapps.relay.data.repository.AttachmentIo
-import com.archieapps.relay.ui.viewmodel.ThreadUiState
 import com.archieapps.relay.ui.viewmodel.ThreadActionState
+import com.archieapps.relay.ui.viewmodel.ThreadUiState
 import java.io.File
 
 @Composable
@@ -98,9 +88,7 @@ fun MessagesScreen(
             SearchBarButton(placeholder = "Buscar pastas e mensagens", onClick = onOpenSearch)
         }
         when (state) {
-            UiState.Loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.primary)
-            }
+            UiState.Loading -> LoadingState()
             UiState.Empty -> EmptyState(title = "Nenhuma pasta ainda", description = "Crie uma pasta para guardar notas, listas e arquivos.", icon = Icons.Filled.FolderOpen, modifier = Modifier.fillMaxSize(), actionLabel = "Nova pasta", onAction = { createOpen = true })
             is UiState.Error -> EmptyState(title = "Erro ao carregar", description = state.message, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
             is UiState.Success -> {
@@ -168,9 +156,7 @@ fun ThreadScreen(
     var renameOpen by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize().background(FlesTheme.colors.chatBg)) {
         when (state) {
-            UiState.Loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = FlesTheme.colors.primary)
-            }
+            UiState.Loading -> LoadingState()
             UiState.Empty -> EmptyThreadScreen()
             is UiState.Error -> EmptyState(title = "Erro ao carregar", description = state.message, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
             is UiState.Success -> {

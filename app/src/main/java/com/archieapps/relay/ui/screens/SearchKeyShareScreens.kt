@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -30,7 +29,6 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -60,7 +58,8 @@ import com.archieapps.relay.ui.components.AppInput
 import com.archieapps.relay.ui.components.AppListRow
 import com.archieapps.relay.ui.components.EmptyState
 import com.archieapps.relay.ui.components.FolderAvatar
-import com.archieapps.relay.ui.components.IconButtonBox
+import com.archieapps.relay.ui.components.LoadingState
+import com.archieapps.relay.ui.components.ScreenHeader
 import com.archieapps.relay.ui.components.folderIcon
 import com.archieapps.relay.ui.components.formatDate
 import com.archieapps.relay.ui.theme.FlesTheme
@@ -73,28 +72,29 @@ fun SearchScreen(
     state: SearchUiState,
     onBack: () -> Unit,
     onQueryChange: (String) -> Unit,
-    onThreadClick: (String) -> Unit
+    onThreadClick: (String) -> Unit,
+    onRetry: () -> Unit = {}
 ) {
     val colors = FlesTheme.colors
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (state.query.isEmpty()) focusRequester.requestFocus() }
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(BorderStroke(0.5.dp, colors.border))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
-            Spacer(Modifier.width(8.dp))
-            AppInput(state.query, onQueryChange, "Buscar nas mensagens", leadingIcon = Icons.Filled.Search, modifier = Modifier.weight(1f).focusRequester(focusRequester))
-        }
-        when {
-            state.loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.primary)
+        ScreenHeader(
+            title = "Buscar",
+            onBack = onBack,
+            content = {
+                AppInput(
+                    state.query,
+                    onQueryChange,
+                    "Buscar nas mensagens",
+                    leadingIcon = Icons.Filled.Search,
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester)
+                )
             }
-            state.error != null -> EmptyState("Erro ao buscar", state.error, modifier = Modifier.fillMaxSize(), icon = Icons.Filled.ErrorOutline)
+        )
+        when {
+            state.loading -> LoadingState()
+            state.error != null -> EmptyState("Erro ao buscar", state.error, modifier = Modifier.fillMaxSize(), icon = Icons.Filled.ErrorOutline, actionLabel = "Tentar de novo", onAction = onRetry)
             state.query.trim().length < 2 -> EmptyState("Buscar nas mensagens", "Digite ao menos 2 letras para procurar em todas as pastas.", modifier = Modifier.fillMaxSize(), icon = Icons.Filled.Search)
             state.results.isEmpty() -> EmptyState("Nada encontrado", "Nenhuma mensagem com “${state.query.trim()}”.", modifier = Modifier.fillMaxSize(), icon = Icons.Filled.Search)
             else -> LazyColumn(
@@ -131,9 +131,7 @@ fun KeyScreen(
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButtonBox(Icons.AutoMirrored.Filled.KeyboardArrowLeft, onClick = onBack, iconSize = 22.dp, contentDescription = "Voltar")
-        }
+        ScreenHeader("Chave de criptografia", onBack = onBack)
         Column(
             modifier = Modifier
                 .fillMaxSize()

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,17 +36,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.archieapps.relay.security.PIN_LENGTH
 import com.archieapps.relay.security.PinPad
 import com.archieapps.relay.ui.components.AppButton
-import com.archieapps.relay.ui.components.AppDialog
 import com.archieapps.relay.ui.components.AppButtonVariant
+import com.archieapps.relay.ui.components.AppDialog
+import com.archieapps.relay.ui.components.EmptyState
+import com.archieapps.relay.ui.components.LeadingIcon
+import com.archieapps.relay.ui.components.LoadingState
 import com.archieapps.relay.ui.components.ScreenHeader
 import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.theme.withAlpha
@@ -84,44 +86,37 @@ fun SecureFoldersScreen(
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ScreenHeader("Pastas seguras", onBack = onBack)
         when {
-            state.loading && state.pin.isEmpty() && state.choices.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.primary)
-            }
-            state.unlocked -> Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                LockBadge(Icons.Filled.LockOpen)
-                Spacer(Modifier.height(20.dp))
-                Text("Pastas seguras abertas", color = colors.foreground, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.height(8.dp))
-                Text("Elas aparecem junto com as outras pastas até você trancar de novo ou fechar o app.", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(24.dp))
-                AppButton("Trancar agora", leadingIcon = Icons.Filled.Lock, onClick = onLock)
-            }
-            locked -> Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
+            state.loading && state.pin.isEmpty() && state.choices.isEmpty() -> LoadingState()
+            state.unlocked -> EmptyState(
+                title = "Pastas seguras abertas",
+                description = "Elas aparecem junto com as outras pastas até você trancar de novo ou fechar o app.",
+                modifier = Modifier.fillMaxSize(),
+                icon = Icons.Filled.LockOpen,
+                tone = colors.tones.blue,
+                actionLabel = "Trancar agora",
+                actionIcon = Icons.Filled.Lock,
+                onAction = onLock
+            )
+            locked -> {
                 val seconds = (state.lockedUntil - now + 999) / 1000
-                LockBadge(Icons.Filled.Lock)
-                Spacer(Modifier.height(20.dp))
-                Text("Pastas seguras bloqueadas", color = colors.foreground, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.height(8.dp))
-                Text("Foram 5 tentativas erradas. Você pode tentar de novo em:", color = colors.mutedForeground, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(16.dp))
-                Text("%d:%02d".format(seconds / 60, seconds % 60), color = colors.foreground, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.height(24.dp))
-                AppButton("Esqueci o PIN", variant = AppButtonVariant.Ghost, onClick = { confirmReset = true })
+                EmptyState(
+                    title = "Pastas seguras bloqueadas",
+                    description = "Foram 5 tentativas erradas. Você pode tentar de novo em:",
+                    modifier = Modifier.fillMaxSize(),
+                    icon = Icons.Filled.Lock,
+                    tone = colors.tones.blue,
+                    secondaryLabel = "Esqueci o PIN",
+                    onSecondary = { confirmReset = true }
+                ) {
+                    Text("%d:%02d".format(seconds / 60, seconds % 60), color = colors.foreground, style = MaterialTheme.typography.displaySmall)
+                }
             }
             else -> Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(Modifier.height(24.dp))
-                LockBadge(Icons.Filled.Lock)
+                LeadingIcon(Icons.Filled.Lock, tone = colors.tones.blue, size = 64.dp, iconSize = FlesTheme.icon.hero, circle = true)
                 Spacer(Modifier.height(20.dp))
                 Text(
                     when {
@@ -130,23 +125,22 @@ fun SecureFoldersScreen(
                         else -> "Crie um PIN"
                     },
                     color = colors.foreground,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     if (unlocking) "Toque na tecla que tem cada número do seu PIN." else "Quatro números, usados em todos os seus aparelhos.",
                     color = colors.mutedForeground,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(28.dp))
                 PinDots(count = if (unlocking) state.choices.size else state.pin.length, error = state.error != null)
-                Box(modifier = Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                     when {
                         state.loading -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = colors.primary)
-                        state.error != null -> Text(state.error, color = colors.destructive, fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 2)
+                        state.error != null -> Text(state.error, color = colors.destructive, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     }
                 }
                 if (unlocking) {
@@ -202,17 +196,6 @@ fun SecureFoldersScreen(
                 resetting = true
             }
         )
-    }
-}
-
-@Composable
-private fun LockBadge(icon: ImageVector) {
-    val colors = FlesTheme.colors
-    Box(
-        modifier = Modifier.size(64.dp).clip(CircleShape).background(colors.primary.withAlpha(0.15f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, null, modifier = Modifier.size(28.dp), tint = colors.primary)
     }
 }
 
@@ -283,7 +266,7 @@ private fun EraseKey(enabled: Boolean, onErase: () -> Unit, modifier: Modifier) 
     Box(
         modifier = modifier
             .height(64.dp)
-            .clip(RoundedCornerShape(FlesTheme.radius.x2l))
+            .clip(RoundedCornerShape(FlesTheme.radius.medium))
             .clickable(enabled = enabled, role = Role.Button, onClick = onErase),
         contentAlignment = Alignment.Center
     ) {
@@ -307,11 +290,11 @@ private fun PadKey(label: String, enabled: Boolean, onClick: () -> Unit, modifie
     Box(
         modifier = modifier
             .height(64.dp)
-            .clip(RoundedCornerShape(FlesTheme.radius.x2l))
-            .background(colors.muted.withAlpha(0.6f))
+            .clip(RoundedCornerShape(FlesTheme.radius.medium))
+            .background(colors.card)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = colors.foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = colors.foreground, style = MaterialTheme.typography.headlineSmall)
     }
 }

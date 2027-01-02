@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +42,7 @@ import com.archieapps.relay.ui.components.FolderActions
 import com.archieapps.relay.ui.components.FolderAvatar
 import com.archieapps.relay.ui.components.FolderGridCard
 import com.archieapps.relay.ui.components.IconButtonBox
+import com.archieapps.relay.ui.components.LoadingState
 import com.archieapps.relay.ui.components.MoveMessageDialog
 import com.archieapps.relay.ui.components.RenameFileDialog
 import com.archieapps.relay.ui.components.ScreenHeader
@@ -156,9 +156,7 @@ fun FilesExplorerScreen(
             FilesViewControls(mode = mode, onModeChange = { mode = it })
         }
         if (state.loading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.primary)
-            }
+            LoadingState()
         } else if (state.error != null) {
             EmptyState(title = "Erro ao carregar", description = state.error, icon = Icons.Filled.ErrorOutline, modifier = Modifier.fillMaxSize(), actionLabel = "Tentar de novo", onAction = onRetry)
         } else if (subfolders.isEmpty() && files.isEmpty()) {

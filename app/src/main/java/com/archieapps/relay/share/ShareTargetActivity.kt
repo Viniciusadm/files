@@ -7,13 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,16 +18,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Text
 import com.archieapps.relay.FlesApp
 import com.archieapps.relay.MainActivity
 import com.archieapps.relay.di.AppContainer
-import com.archieapps.relay.ui.components.AppButton
+import com.archieapps.relay.ui.components.EmptyState
+import com.archieapps.relay.ui.components.LoadingState
 import com.archieapps.relay.ui.screens.ShareTargetScreen
 import com.archieapps.relay.ui.theme.FlesTheme
 import com.archieapps.relay.ui.viewmodel.SharePayload
@@ -121,43 +114,20 @@ class ShareTargetActivity : ComponentActivity() {
 
 @Composable
 private fun LoadingBox() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(FlesTheme.colors.background),
-        contentAlignment = Alignment.Center
-    ) {
-        CircularProgressIndicator(color = FlesTheme.colors.primary)
-    }
+    LoadingState(modifier = Modifier.fillMaxSize().background(FlesTheme.colors.background))
 }
 
 @Composable
 private fun NotAuthenticatedScreen(onOpenApp: () -> Unit, onClose: () -> Unit) {
-    val colors = FlesTheme.colors
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.background)
-            .safeDrawingPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            "Faça login para compartilhar",
-            color = colors.foreground,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
-        Text(
-            "Abra o app e entre na sua conta para receber arquivos compartilhados.",
-            color = colors.mutedForeground,
-            fontSize = 14.sp
-        )
-        androidx.compose.foundation.layout.Spacer(Modifier.padding(16.dp))
-        AppButton("Abrir o app", onClick = onOpenApp)
-        androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
-        AppButton("Fechar", onClick = onClose, variant = com.archieapps.relay.ui.components.AppButtonVariant.Ghost)
-    }
+    EmptyState(
+        title = "Faça login para compartilhar",
+        description = "Abra o app e entre na sua conta para receber arquivos compartilhados.",
+        modifier = Modifier.fillMaxSize().background(FlesTheme.colors.background).safeDrawingPadding(),
+        icon = Icons.Filled.Lock,
+        tone = FlesTheme.colors.tones.blue,
+        actionLabel = "Abrir o app",
+        onAction = onOpenApp,
+        secondaryLabel = "Fechar",
+        onSecondary = onClose
+    )
 }

@@ -33,6 +33,8 @@ class SearchViewModel(
         search(value)
     }
 
+    fun retry() = search(_state.value.query)
+
     private fun search(query: String) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
