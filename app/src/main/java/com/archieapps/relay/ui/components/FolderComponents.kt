@@ -2,7 +2,6 @@ package com.archieapps.relay.ui.components
 
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -286,10 +284,9 @@ fun FolderListItem(
 
 @Composable
 fun ToggleHiddenMenuItem(hidden: Boolean, onClick: () -> Unit) {
-    val colors = FlesTheme.colors
-    DropdownMenuItem(
-        text = { Text(if (hidden) "Mostrar de novo" else "Ocultar", color = colors.foreground) },
-        leadingIcon = { Icon(if (hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, null, tint = colors.foreground) },
+    AppMenuItem(
+        icon = if (hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+        label = if (hidden) "Mostrar de novo" else "Ocultar",
         onClick = onClick
     )
 }

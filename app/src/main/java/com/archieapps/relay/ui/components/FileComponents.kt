@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,10 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DriveFileMove
-import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.AudioFile
@@ -46,7 +43,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InsertDriveFile
@@ -54,9 +50,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Slideshow
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.ViewList
@@ -64,8 +58,6 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.collectAsState
 import com.archieapps.relay.data.repository.DownloadStatus
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -93,8 +85,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.archieapps.relay.ui.model.FileKind
 import com.archieapps.relay.ui.model.FileItem
 import com.archieapps.relay.ui.model.SyncStatus
@@ -711,55 +701,36 @@ fun FileActionsMenu(
     onRename: (() -> Unit)?,
     export: ExportFile?
 ) {
-    val colors = FlesTheme.colors
     val exporter = rememberFileExporter()
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    AppMenu(expanded = expanded, onDismiss = onDismiss) {
         if (export != null) {
-            DropdownMenuItem(
-                text = { Text("Abrir") },
-                leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = colors.primary) },
-                onClick = { onDismiss(); exporter.open(export) }
-            )
-            DropdownMenuItem(
-                text = { Text("Salvar no celular") },
-                leadingIcon = { Icon(Icons.Filled.Download, null, tint = colors.primary) },
-                onClick = { onDismiss(); exporter.save(listOf(export)) }
-            )
-            DropdownMenuItem(
-                text = { Text("Compartilhar") },
-                leadingIcon = { Icon(Icons.Filled.Share, null, tint = colors.primary) },
-                onClick = { onDismiss(); exporter.share(listOf(export)) }
-            )
+            AppMenuItem(Icons.AutoMirrored.Filled.OpenInNew, "Abrir", onClick = { onDismiss(); exporter.open(export) })
+            AppMenuItem(Icons.Filled.Download, "Salvar no celular", onClick = { onDismiss(); exporter.save(listOf(export)) })
+            AppMenuItem(Icons.Filled.Share, "Compartilhar", onClick = { onDismiss(); exporter.share(listOf(export)) })
         }
         if (onToggleFavorite != null) {
-            DropdownMenuItem(
-                text = { Text(if (isFavorite) "Desfavoritar" else "Favoritar") },
-                leadingIcon = { Icon(if (isFavorite) Icons.Filled.StarOutline else Icons.Filled.Star, null, tint = colors.favorite) },
-                onClick = { onDismiss(); onToggleFavorite() }
-            )
+            FavoriteMenuItem(isFavorite, onClick = { onDismiss(); onToggleFavorite() })
         }
         if (onRename != null) {
-            DropdownMenuItem(
-                text = { Text("Renomear") },
-                leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null, tint = colors.primary) },
-                onClick = { onDismiss(); onRename() }
-            )
+            AppMenuItem(Icons.Filled.Edit, "Renomear", onClick = { onDismiss(); onRename() })
         }
         if (onMove != null) {
-            DropdownMenuItem(
-                text = { Text("Mover") },
-                leadingIcon = { Icon(Icons.Filled.DriveFileMove, null, tint = colors.primary) },
-                onClick = { onDismiss(); onMove() }
-            )
+            AppMenuItem(Icons.Filled.DriveFileMove, "Mover", onClick = { onDismiss(); onMove() })
         }
         if (onDelete != null) {
-            DropdownMenuItem(
-                text = { Text("Excluir", color = colors.destructive) },
-                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = colors.destructive) },
-                onClick = { onDismiss(); onDelete() }
-            )
+            AppMenuItem(Icons.Filled.Delete, "Excluir", onClick = { onDismiss(); onDelete() }, destructive = true)
         }
     }
+}
+
+@Composable
+fun FavoriteMenuItem(isFavorite: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
+    AppMenuItem(
+        icon = if (isFavorite) Icons.Filled.StarOutline else Icons.Filled.Star,
+        label = if (isFavorite) "Desfavoritar" else "Favoritar",
+        onClick = onClick,
+        enabled = enabled
+    )
 }
 
 @Composable

@@ -25,8 +25,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -150,16 +148,15 @@ private fun SelectionActionBar(bar: SelectionBar, enabled: Boolean, onClose: () 
 
 @Composable
 private fun SelectionMenu(items: List<SelectionAction>, enabled: Boolean) {
-    val colors = FlesTheme.colors
     var open by remember { mutableStateOf(false) }
     Box {
         IconButtonBox(Icons.Filled.MoreVert, onClick = { open = enabled }, iconSize = 22.dp, contentDescription = "Mais ações")
-        DropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }) {
+        AppMenu(expanded = open && enabled, onDismiss = { open = false }) {
             items.forEach { item ->
-                val tint = if (item.destructive) colors.destructive else colors.foreground
-                DropdownMenuItem(
-                    text = { Text(item.label, color = tint) },
-                    leadingIcon = { Icon(item.icon, null, tint = tint) },
+                AppMenuItem(
+                    icon = item.icon,
+                    label = item.label,
+                    destructive = item.destructive,
                     onClick = {
                         open = false
                         item.onClick()

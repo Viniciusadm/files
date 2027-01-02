@@ -17,12 +17,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -36,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -49,7 +46,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -58,19 +54,15 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
@@ -78,8 +70,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -105,12 +95,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -178,38 +165,26 @@ fun ChatHeader(
             Text("$itemCount ${if (itemCount == 1) "item" else "itens"}", color = colors.mutedForeground, fontSize = 12.sp, maxLines = 1)
         }
         Box {
-            CompositionLocalProvider(LocalHeaderAction provides true) { IconButtonBox(Icons.Filled.MoreVert, onClick = { menuOpen = true }, iconSize = 22.dp, contentDescription = "Mais opções") }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text("Nova subpasta", color = colors.foreground) },
-                    leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null, tint = colors.foreground) },
-                    onClick = {
-                        menuOpen = false
-                        onCreateSubfolderClick()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Renomear", color = colors.foreground) },
-                    leadingIcon = { Icon(Icons.Filled.Edit, null, tint = colors.foreground) },
-                    onClick = {
-                        menuOpen = false
-                        onRenameClick()
-                    }
-                )
+            CompositionLocalProvider(LocalHeaderAction provides true) { IconButtonBox(Icons.Filled.MoreVert, onClick = { menuOpen = true }, iconSize = 22.dp, contentDescription = "Mais ações") }
+            AppMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+                AppMenuItem(Icons.Filled.CreateNewFolder, "Nova subpasta", onClick = {
+                    menuOpen = false
+                    onCreateSubfolderClick()
+                })
+                AppMenuItem(Icons.Filled.Edit, "Renomear", onClick = {
+                    menuOpen = false
+                    onRenameClick()
+                })
                 if (onToggleHidden != null) {
                     ToggleHiddenMenuItem(hidden) {
                         menuOpen = false
                         onToggleHidden()
                     }
                 }
-                DropdownMenuItem(
-                    text = { Text("Excluir pasta", color = colors.destructive) },
-                    leadingIcon = { Icon(Icons.Filled.Delete, null, tint = colors.destructive) },
-                    onClick = {
-                        menuOpen = false
-                        confirmDelete = true
-                    }
-                )
+                AppMenuItem(Icons.Filled.Delete, "Excluir", destructive = true, onClick = {
+                    menuOpen = false
+                    confirmDelete = true
+                })
             }
         }
     }
@@ -340,9 +315,11 @@ fun MessageBubble(
                     .shadow(1.dp, shape)
                     .background(colors.bubbleOwn, shape)
                     .combinedClickable(onClick = {}, onLongClick = { menuOpen = true })
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     if (message.type == MessageType.List) {
                         ListMessageCard(
                             message = message,
@@ -384,16 +361,16 @@ fun MessageBubble(
                         SyncIcon(message.syncStatus, tint = colors.bubbleOwnForeground.withAlpha(0.7f))
                     }
                 }
+                MessageMenu(
+                    open = menuOpen,
+                    isFavorite = message.isFavorite,
+                    onDismiss = { menuOpen = false },
+                    onFavorite = { onToggleFavorite(message.id) },
+                    onDelete = { confirmDelete = true },
+                    onMove = { moveOpen = true },
+                    exports = message.attachments.map { it.toExport(onDownload) }
+                )
             }
-            MessageMenu(
-                open = menuOpen,
-                isFavorite = message.isFavorite,
-                onDismiss = { menuOpen = false },
-                onFavorite = { onToggleFavorite(message.id) },
-                onDelete = { confirmDelete = true },
-                onMove = { moveOpen = true },
-                exports = message.attachments.map { it.toExport(onDownload) }
-            )
         }
     }
     if (confirmDelete) {
@@ -426,119 +403,40 @@ private fun MessageMenu(
     onMove: () -> Unit,
     exports: List<ExportFile>
 ) {
-    val colors = FlesTheme.colors
     val exporter = rememberFileExporter()
     var saving by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
-    if (!open) return
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.withAlpha(0.25f))
-                .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                modifier = Modifier
-                    .width(220.dp)
-                    .shadow(3.dp, RoundedCornerShape(FlesTheme.radius.lg))
-                    .clip(RoundedCornerShape(FlesTheme.radius.lg))
-                    .background(colors.card)
-                    .border(BorderStroke(0.5.dp, colors.border), RoundedCornerShape(FlesTheme.radius.lg))
-                    .clickable(enabled = false) {},
-            ) {
-                MessageMenuRow(
-                    icon = Icons.Filled.Star,
-                    label = if (isFavorite) "Desfavoritar" else "Favoritar",
-                    iconTint = if (isFavorite) colors.favorite else colors.foreground,
-                    onClick = {
-                        onDismiss()
-                        onFavorite()
-                    }
-                )
-                if (exports.isNotEmpty()) {
-                    MenuSeparator()
-                    MessageMenuRow(
-                        icon = Icons.Filled.Download,
-                        label = "Salvar no celular",
-                        busy = saving,
-                        onClick = {
-                            if (saving || sharing) return@MessageMenuRow
-                            saving = true
-                            exporter.save(exports) {
-                                saving = false
-                                onDismiss()
-                            }
-                        }
-                    )
-                    MenuSeparator()
-                    MessageMenuRow(
-                        icon = Icons.Filled.Share,
-                        label = "Compartilhar",
-                        busy = sharing,
-                        onClick = {
-                            if (saving || sharing) return@MessageMenuRow
-                            sharing = true
-                            exporter.share(exports) {
-                                sharing = false
-                                onDismiss()
-                            }
-                        }
-                    )
+    val exporting = saving || sharing
+    AppMenu(expanded = open, onDismiss = onDismiss) {
+        FavoriteMenuItem(isFavorite, onClick = {
+            onDismiss()
+            onFavorite()
+        })
+        if (exports.isNotEmpty()) {
+            AppMenuItem(Icons.Filled.Download, "Salvar no celular", busy = saving, enabled = !exporting, onClick = {
+                saving = true
+                exporter.save(exports) {
+                    saving = false
+                    onDismiss()
                 }
-                MenuSeparator()
-                MessageMenuRow(
-                    icon = Icons.Filled.FolderOpen,
-                    label = "Mover para",
-                    onClick = {
-                        onDismiss()
-                        onMove()
-                    }
-                )
-                MenuSeparator()
-                MessageMenuRow(
-                    icon = Icons.Filled.Delete,
-                    label = "Excluir",
-                    iconTint = colors.destructive,
-                    textColor = colors.destructive,
-                    onClick = {
-                        onDismiss()
-                        onDelete()
-                    }
-                )
-            }
+            })
+            AppMenuItem(Icons.Filled.Share, "Compartilhar", busy = sharing, enabled = !exporting, onClick = {
+                sharing = true
+                exporter.share(exports) {
+                    sharing = false
+                    onDismiss()
+                }
+            })
         }
+        AppMenuItem(Icons.Filled.DriveFileMove, "Mover", onClick = {
+            onDismiss()
+            onMove()
+        })
+        AppMenuItem(Icons.Filled.Delete, "Excluir", destructive = true, onClick = {
+            onDismiss()
+            onDelete()
+        })
     }
-}
-
-@Composable
-private fun MessageMenuRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    busy: Boolean = false,
-    iconTint: Color = FlesTheme.colors.foreground,
-    textColor: Color = FlesTheme.colors.foreground,
-    onClick: () -> Unit
-) {
-    val colors = FlesTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.foreground)
-        else Icon(icon, null, modifier = Modifier.size(16.dp), tint = iconTint)
-        Text(label, color = textColor, fontSize = 14.sp)
-    }
-}
-
-@Composable
-private fun MenuSeparator() {
-    Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(FlesTheme.colors.border))
 }
 
 @Composable
